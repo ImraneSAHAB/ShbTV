@@ -1,10 +1,16 @@
 # ShbTV
 
-Lecteur IPTV pour Android TV, Google TV et Fire TV sous Android. Pensé pour la télécommande et pour les petites télés à 1 Go de RAM.
+Lecteur IPTV pour les télés sous Android (Android TV, Google TV, Fire TV) et pour Windows. La version télé est pensée pour la télécommande et pour les petites télés à 1 Go de RAM.
 
 ShbTV ne fournit aucune chaîne ni aucun film : tu ajoutes ta propre playlist M3U.
 
-## Ce que fait l'appli
+## Sur Windows
+
+Télécharge `ShbTV-PC.exe` depuis [les versions](https://github.com/ImraneSAHAB/ShbTV/releases) et double-clique dessus, il n'y a rien à installer. Windows peut afficher un avertissement, car l'exe n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+
+En plus de la version télé : séries, guide TV, dossiers et recherche. L'appli s'ouvre avec une playlist de test gratuite.
+
+## Ce que fait l'appli télé
 
 - Accueil avec la dernière chaîne, les films à reprendre et les favoris
 - Direct par catégorie, avec le zapping aux touches haut et bas
@@ -42,15 +48,18 @@ Il faut le JDK 21 et le SDK Android 37.1.
 
 Les tests d'écran parcourent l'appli avec les touches de la télécommande et rangent leurs captures dans `app/build/captures`.
 
+Pour la version Windows, avec Node 24 : `cd pc`, `npm ci`, puis `npm start` ou `npm run exe`.
+
 | Dossier | Contenu |
 | --- | --- |
 | `core` | Lecture des playlists M3U et comparaison des versions, sans Android |
 | `app/.../donnees` | Base SQLite, préférences, import, page pour le téléphone, mises à jour |
 | `app/.../ui` | Écrans et thèmes, en Compose |
+| `pc` | Appli Windows, en HTML et JavaScript avec Electron |
 
 ## Sortir une version
 
-Pousse un tag `vX.Y.Z`. GitHub Actions teste, signe l'APK et crée la version. L'appli la trouve ensuite avec « Rechercher une mise à jour ».
+Pour Windows, pousse un tag `pc-vX.Y.Z`. Pour Android, pousse un tag `vX.Y.Z`. GitHub Actions teste, signe l'APK et crée la version. L'appli la trouve ensuite avec « Rechercher une mise à jour ».
 
 Deux secrets sont nécessaires dans Settings > Secrets and variables > Actions :
 

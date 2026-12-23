@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>ShbTV</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' http: https: data:; media-src 'self' http: https: blob:; connect-src http: https:; style-src 'self' 'unsafe-inline'; worker-src blob:"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header>
+        <div class="logo"><img src="pp.webp" alt="" />ShbTV</div>
+        <nav aria-label="Pages" id="nav"></nav>
+        <div class="outils">
+          <button class="btn" id="bRech" aria-label="Rechercher"></button><button class="btn" id="ouvre" aria-label="Playlist"></button>
+        </div>
+      </header>
+
+      <main id="accueil"></main>
+
+      <main id="direct" hidden>
+        <aside aria-label="Chaînes">
+          <label class="rech"
+            ><span id="ir"></span
+            ><input
+              id="q"
+              type="search"
+              placeholder="Chaîne ou programme"
+              aria-label="Chercher une chaîne ou un programme"
+              autocomplete="off"
+          /></label>
+          <div class="cats" id="cats"></div>
+          <div id="liste"></div>
+        </aside>
+        <section>
+          <div class="haut">
+            <div class="titre">
+              <p id="meta"></p>
+              <h1 id="titre"></h1>
+            </div>
+            <div id="bulle" role="status"></div>
+            <img id="perso" src="perso.webp" alt="Le monstre, accoudé au-dessus de l'écran" />
+          </div>
+          <div id="posteD">
+            <div id="ecran">
+              <video id="vid" playsinline hidden></video>
+              <div id="msg" hidden></div>
+              <div id="zap" class="num" hidden></div>
+              <div class="ctl">
+                <button id="bPlay"></button><button id="bRec"></button><button id="bAv"></button><button id="bPrev"></button
+                ><button id="bNext"></button><button id="bMute"></button
+                ><input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume" /><span class="sp cut" id="src"></span
+                ><button id="bFull"></button>
+              </div>
+            </div>
+          </div>
+          <div class="prog num" id="prog"></div>
+          <div class="info">
+            <p id="desc"></p>
+            <div class="act" id="actD"></div>
+          </div>
+          <div id="suite"></div>
+          <h2 class="sec" id="hA">Sur les autres chaînes</h2>
+          <div id="ailleurs"></div>
+        </section>
+      </main>
+
+      <main id="guide" hidden>
+        <div class="pt">
+          <h1 class="pg">Guide TV</h1>
+          <div class="fin"><div class="cats" id="cats2"></div></div>
+        </div>
+        <div id="grille" tabindex="0" aria-label="Grille des programmes"></div>
+      </main>
+      <main id="films" hidden></main>
+      <main id="series" hidden></main>
+      <main id="liste2" hidden></main>
+      <main id="dossier" hidden></main>
+      <main id="lecture" hidden>
+        <div class="pt">
+          <button class="btn" id="bRet"></button>
+          <div>
+            <h1 class="cut" id="lT"></h1>
+            <small id="lS"></small>
+          </div>
+        </div>
+        <div id="posteL"></div>
+        <div class="prog num">
+          <span id="lA">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Position" /><span id="lB"></span>
+        </div>
+        <div class="info">
+          <p id="lD"></p>
+          <div class="act" id="actL"></div>
+        </div>
+      </main>
+    </div>
+
+    <div id="pop" role="status"><img src="pp.webp" alt="" /><span></span><button hidden>Annuler</button></div>
+    <dialog id="dF" aria-label="Fiche"></dialog>
+    <dialog id="dR" aria-label="Recherche">
+      <div class="tete">
+        <label class="rech" style="flex: 1"
+          ><span id="ir2"></span
+          ><input id="qg" type="search" placeholder="Chaîne, film ou série" aria-label="Chercher partout" autocomplete="off" /></label
+        ><button class="ic" data-ferme aria-label="Fermer"></button>
+      </div>
+      <div id="res"></div>
+    </dialog>
+    <dialog id="dD" aria-labelledby="dDt">
+      <div class="tete">
+        <h2 id="dDt"></h2>
+        <button class="ic" data-ferme aria-label="Fermer"></button>
+      </div>
+      <form id="fD" style="display: block; margin: 0">
+        <label for="nomD">Nom</label><input type="text" id="nomD" maxlength="40" required autocomplete="off" />
+        <div id="cL">Couleur</div>
+        <div class="coul" role="radiogroup" aria-labelledby="cL" id="coul"></div>
+        <button class="btn p" id="okD"></button>
+      </form>
+    </dialog>
+    <dialog id="dA" aria-labelledby="dAt">
+      <div class="tete">
+        <h2 id="dAt">Ranger dans un dossier</h2>
+        <button class="ic" data-ferme aria-label="Fermer"></button>
+      </div>
+      <p id="dAn"></p>
+      <div id="dAl"></div>
+      <form id="fA">
+        <input
+          type="text"
+          id="nomA"
+          maxlength="40"
+          placeholder="Nouveau dossier"
+          aria-label="Nom du nouveau dossier"
+          required
+          autocomplete="off"
+        /><button class="btn p">Créer</button>
+      </form>
+    </dialog>
+    <dialog id="dlg" aria-labelledby="dt">
+      <div class="tete">
+        <div>
+          <h2 id="dt">Ta playlist</h2>
+          <p>Ton fichier M3U pour les chaînes, les films et les séries, ton fichier XMLTV pour les programmes. Tout reste sur ton PC.</p>
+        </div>
+        <button class="ic" data-ferme aria-label="Fermer"></button>
+      </div>
+      <label id="depot"
+        ><input type="file" id="fic" accept=".m3u,.m3u8,.xml,.txt" multiple /><b>Choisir ou déposer des fichiers</b
+        ><span>.m3u, .m3u8 ou .xml</span></label
+      >
+      <label for="url">Ou l'adresse de ta playlist</label>
+      <form id="fu">
+        <input id="url" type="url" inputmode="url" placeholder="https://" autocomplete="off" required /><button class="btn p">
+          Charger
+        </button>
+      </form>
+      <p id="etat" role="status"></p>
+      <button class="btn s" id="essai">Charger la playlist de test</button>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main, features-ima]
     tags: ["v*"]
+    paths-ignore: ["pc/**", ".github/workflows/windows.yml"]
   pull_request:
 
 permissions:
