@@ -23,6 +23,14 @@ Les épisodes de séries sont reconnus à l'import mais n'ont pas encore leur é
 
 Il faut Android 7 ou plus récent. Les Fire TV sous Vega OS, les Samsung et les LG ne lisent pas les APK.
 
+## Essayer sans abonnement
+
+`exemples/test.m3u` contient quelques chaînes gratuites, des flux de test et des films libres de droits. Dans ShbTV, onglet Playlist, charge cette adresse :
+
+```
+https://raw.githubusercontent.com/ImraneSAHAB/ShbTV/features-ima/exemples/test.m3u
+```
+
 ## Développer
 
 Il faut le JDK 21 et le SDK Android 37.1.
