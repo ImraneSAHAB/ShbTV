@@ -113,7 +113,7 @@ async function main() {
 
   for (const ecran of ['guide', 'series', 'liste', 'reglages']) await page.click(`[data-v=${ecran}]`);
   await page.locator('.th', { hasText: 'Noir' }).click();
-  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(0, 0, 0)');
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).backgroundColor === 'rgb(0, 0, 0)', null, { timeout: 5000 });
   assert.match(await page.textContent('#zMaj'), new RegExp(`Version ${require('../package.json').version}`));
   await page.locator('#zMaj button').click();
   await page.waitForFunction(() => /dernière version|disponible|ne répond pas/.test(document.getElementById('zMaj').textContent));
@@ -157,7 +157,7 @@ async function main() {
 main().then(
   () => process.exit(0),
   (e) => {
-    console.log(`::error::${String(e.message).split('\n')[0]}`);
+    console.log(`::error::${String(e.message).trim().replaceAll('\n', '%0A')}`);
     console.error(e);
     process.exit(1);
   },
