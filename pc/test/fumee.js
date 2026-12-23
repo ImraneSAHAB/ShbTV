@@ -37,7 +37,7 @@ async function main() {
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.waitForSelector('#accueil h1');
-  assert.match(await page.textContent('#accueil .titre p'), /6 chaînes, 3 films/);
+  assert.match(await page.textContent('#accueil .titre p'), /5 chaînes, 3 films/);
   await page.screenshot({ path: path.join(captures, 'accueil.png') });
 
   const lit = async (secondes) => {
@@ -69,7 +69,7 @@ async function main() {
 
   // Ces adresses dépendent d'autres sites : on signale seulement celles qui ne répondent plus.
   const bilan = [];
-  for (const nom of ['Arte', 'TV5 Monde Info', 'Le Figaro TV', 'KTO']) bilan.push([nom, await chaine(nom)]);
+  for (const nom of ['Arte', 'TV5 Monde Info', 'Le Figaro TV']) bilan.push([nom, await chaine(nom)]);
   bilan.push(['Tears of Steel', await film('Tears of Steel')]);
   for (const [nom, ok] of bilan) {
     const adresse = playlist[playlist.findIndex((l) => l.includes(`,${nom}`)) + 1];
