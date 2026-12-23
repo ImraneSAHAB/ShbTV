@@ -1,7 +1,9 @@
 'use strict';
-const { app, BrowserWindow, Menu, ipcMain, session } = require('electron');
-const { readFile } = require('node:fs/promises');
+const { app, BrowserWindow, Menu, ipcMain, nativeTheme, net, session, shell } = require('electron');
+const { spawn } = require('node:child_process');
+const { readFile, rm } = require('node:fs/promises');
 const path = require('node:path');
+const maj = require('./maj.js');
 
 const playlistTest = app.isPackaged ? path.join(process.resourcesPath, 'test.m3u') : path.join(__dirname, '..', 'exemples', 'test.m3u');
 
@@ -29,13 +31,16 @@ function ouvrirLesFlux(ses) {
 }
 
 function creerFenetre() {
+  const [fond, encre] = nativeTheme.shouldUseDarkColors ? ['#1d2145', '#f1f5ff'] : ['#b8e0fc', '#221c2b'];
   const f = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 420,
+    minWidth: 720,
     minHeight: 560,
     show: false,
-    backgroundColor: '#b8e0fc',
+    backgroundColor: fond,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: fond, symbolColor: encre, height: 64 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -53,8 +58,52 @@ function creerFenetre() {
       e.preventDefault();
     }
   });
+  f.on('enter-full-screen', () => f.webContents.send('plein-ecran', true));
+  f.on('leave-full-screen', () => f.webContents.send('plein-ecran', false));
   f.loadFile(path.join(__dirname, 'app', 'index.html'));
   return f;
+}
+
+/** L'exe est « portable » : il se décompresse à chaque lancement et indique ici où il est rangé. */
+const exeOuvert = process.env.PORTABLE_EXECUTABLE_FILE;
+const exeARemplacer = process.env.SHBTV_REMPLACE;
+const dossierMaj = path.join(app.getPath('userData'), 'maj');
+delete process.env.SHBTV_REMPLACE;
+
+async function finirMaj() {
+  if (!exeOuvert) return;
+  if (exeARemplacer) await maj.remplacer(exeOuvert, exeARemplacer);
+  else if (!exeOuvert.startsWith(dossierMaj)) await rm(dossierMaj, { recursive: true, force: true });
+}
+
+function repondre() {
+  let trouvee = null;
+  const fenetre = (e) => BrowserWindow.fromWebContents(e.sender);
+  const fetch = (...a) => net.fetch(...a);
+
+  ipcMain.handle('playlist-test', () => readFile(playlistTest, 'utf8'));
+  ipcMain.handle('version', () => app.getVersion());
+  ipcMain.on('plein-ecran', (e, on) => fenetre(e)?.setFullScreen(on === true));
+  ipcMain.on('barre', (e, { fond, encre, hauteur }) => {
+    if (process.platform === 'win32') fenetre(e)?.setTitleBarOverlay({ color: fond, symbolColor: encre, height: hauteur });
+  });
+  ipcMain.handle('maj-chercher', async () => {
+    trouvee = await maj.chercher(fetch, app.getVersion());
+    return trouvee && { version: trouvee.version, taille: trouvee.taille };
+  });
+  ipcMain.handle('maj-installer', async (e) => {
+    if (!trouvee) return;
+    let vu = -1;
+    const exe = await maj.telecharger(fetch, trouvee, dossierMaj, (part) => {
+      const pourcent = Math.floor(part * 100);
+      if (pourcent !== vu) e.sender.send('maj-avance', (vu = pourcent));
+    });
+    if (!exeOuvert) return shell.showItemInFolder(exe);
+    app.releaseSingleInstanceLock();
+    const env = { ...process.env, SHBTV_REMPLACE: exeARemplacer ?? exeOuvert };
+    spawn(exe, [], { detached: true, stdio: 'ignore', env }).unref();
+    app.quit();
+  });
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -68,8 +117,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
     ouvrirLesFlux(session.defaultSession);
-    ipcMain.handle('playlist-test', () => readFile(playlistTest, 'utf8'));
+    repondre();
     creerFenetre();
+    finirMaj().catch((e) => console.error('Mise à jour non terminée :', e.message));
   });
   app.on('window-all-closed', () => app.quit());
 }

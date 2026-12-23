@@ -1,13 +1,14 @@
 {
   "name": "shbtv",
   "productName": "ShbTV",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Lecteur IPTV pour Windows",
   "author": "ImraneSAHAB",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/maj.test.js",
     "exe": "electron-builder --win portable --x64 --publish never"
   },
   "dependencies": {
@@ -23,9 +24,12 @@
     "appId": "fr.isahab.shbtv",
     "files": [
       "main.js",
+      "maj.js",
       "preload.js",
       "app/**",
-      "!**/*.map"
+      "!node_modules/**",
+      "node_modules/hls.js/{package.json,LICENSE,dist/hls.min.js}",
+      "node_modules/mpegts.js/{package.json,LICENSE,dist/mpegts.js}"
     ],
     "extraResources": [
       {
@@ -42,6 +46,10 @@
     },
     "portable": {
       "artifactName": "ShbTV-PC.exe"
-    }
+    },
+    "electronLanguages": [
+      "fr",
+      "en-US"
+    ]
   }
 }

@@ -10,6 +10,10 @@ Télécharge `ShbTV-PC.exe` depuis [les versions](https://github.com/ImraneSAHAB
 
 En plus de la version télé : séries, guide TV, dossiers et recherche. L'appli s'ouvre avec une playlist de test gratuite.
 
+- **Aperçus** : une image prise dans chaque flux visible à l'écran, une à la fois, jamais sur le serveur en train de jouer. À couper dans Réglages si ton abonnement refuse une deuxième connexion.
+- **Mode télé** (touche F) : l'image en plein écran. Haut et bas changent de chaîne, gauche ou droite ouvrent la liste par-dessus l'image, Échap ferme.
+- **Réglages** : six thèmes, taille de l'interface, animations, démarrage en mode télé et mise à jour depuis les versions de ce dépôt.
+
 ## Ce que fait l'appli télé
 
 - Accueil avec la dernière chaîne, les films à reprendre et les favoris
@@ -48,7 +52,7 @@ Il faut le JDK 21 et le SDK Android 37.1.
 
 Les tests d'écran parcourent l'appli avec les touches de la télécommande et rangent leurs captures dans `app/build/captures`.
 
-Pour la version Windows, avec Node 24 : `cd pc`, `npm ci`, puis `npm start` ou `npm run exe`.
+Pour la version Windows, avec Node 24 : `cd pc`, `npm ci`, puis `npm start`, `npm test` ou `npm run exe`.
 
 | Dossier | Contenu |
 | --- | --- |

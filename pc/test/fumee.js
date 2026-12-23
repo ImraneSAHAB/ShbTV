@@ -1,10 +1,10 @@
 'use strict';
-// Lance l'appli construite, puis vérifie qu'elle s'ouvre, lit un film et un flux HLS.
+// Lance l'appli construite, puis vérifie qu'elle s'ouvre, lit un film et un flux HLS, et passe en mode télé.
 // Usage : node test/fumee.js <chemin de l'exe>
 const assert = require('node:assert/strict');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdirSync, mkdtempSync, readFileSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
@@ -30,14 +30,26 @@ async function main() {
   mkdirSync(captures, { recursive: true });
   const profil = mkdtempSync(path.join(os.tmpdir(), 'shbtv-'));
   const exe = path.resolve(process.argv[2]);
-  spawn(exe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`], { stdio: 'inherit' });
+  // Comme après une mise à jour : l'appli doit prendre la place de cet « ancien » fichier.
+  const ancien = path.join(profil, 'ancien ShbTV.exe');
+  writeFileSync(ancien, 'ancienne version');
+  const depart = Date.now();
+  spawn(exe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`], {
+    stdio: 'inherit',
+    env: { ...process.env, SHBTV_REMPLACE: ancien },
+  });
 
   const chrome = await connecter();
   const page = chrome.contexts()[0].pages()[0];
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.waitForSelector('#accueil h1');
-  assert.match(await page.textContent('#accueil .titre p'), /5 chaînes, 3 films/);
+  const ouverture = ((Date.now() - depart) / 1000).toFixed(1);
+  assert.match(await page.textContent('#accueil .titre p'), /5 chaînes et 3 films/);
+  assert.ok(await page.evaluate(() => navigator.windowControlsOverlay.visible), "les boutons de la fenêtre ne sont pas dans l'en-tête");
+  // Aucune image dans la playlist : celle-ci vient forcément du film.
+  await page.locator('#accueil .rang').first().scrollIntoViewIfNeeded();
+  await page.waitForSelector('#accueil [data-f*="Big Buck"] img.ap', { timeout: 45_000 });
   await page.screenshot({ path: path.join(captures, 'accueil.png') });
 
   const lit = async (secondes) => {
@@ -65,7 +77,49 @@ async function main() {
   assert.ok(await film('Test fichier MKV'), 'le fichier MKV ne démarre pas');
   assert.ok(await chaine('Test Tears of Steel'), 'le flux HLS ne démarre pas');
   await page.screenshot({ path: path.join(captures, 'direct.png') });
-  for (const ecran of ['guide', 'series', 'liste']) await page.click(`[data-v=${ecran}]`);
+
+  // Mode télé : toute la fenêtre, puis une autre chaîne choisie dans la liste avec les flèches.
+  const tele = () => page.evaluate(() => [document.body.classList.contains('tele'), innerHeight === screen.height]);
+  await page.keyboard.press('f');
+  await attendre(1500);
+  assert.deepEqual(await tele(), [true, true], 'le mode télé ne remplit pas l’écran');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForSelector('#tiroir.on .ch:focus');
+  await page.screenshot({ path: path.join(captures, 'tele.png') });
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('qNom').textContent === 'Test Angel One');
+  assert.ok(await lit(20), 'la chaîne choisie en mode télé ne démarre pas');
+  await page.waitForSelector('#ecran.calme');
+
+  // Poids en pleine lecture : mémoire de toute l'appli et part du temps prise par l'interface.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
+  const occupe = async () => (await cdp.send('Performance.getMetrics')).metrics.find((m) => m.name === 'TaskDuration').value;
+  const avant = await occupe();
+  await attendre(8000);
+  const charge = (((await occupe()) - avant) / 8) * 100;
+  const memoire = execFileSync('powershell', [
+    '-NoProfile',
+    '-Command',
+    '(Get-Process ShbTV | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB',
+  ]);
+  const poids = `exe ${Math.round(statSync(exe).size / 1e6)} Mo, ouverture ${ouverture} s, mémoire ${Math.round(parseFloat(String(memoire).replace(',', '.')))} Mo, interface ${charge.toFixed(1)} % d'un cœur`;
+  console.log(`::notice::Poids : ${poids}`);
+
+  await page.keyboard.press('Escape');
+  await attendre(1500);
+  assert.deepEqual(await tele(), [false, false], 'le mode télé ne se ferme pas');
+
+  for (const ecran of ['guide', 'series', 'liste', 'reglages']) await page.click(`[data-v=${ecran}]`);
+  await page.locator('.th', { hasText: 'Noir' }).click();
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor), 'rgb(0, 0, 0)');
+  assert.match(await page.textContent('#zMaj'), new RegExp(`Version ${require('../package.json').version}`));
+  await page.locator('#zMaj button').click();
+  await page.waitForFunction(() => /dernière version|disponible|ne répond pas/.test(document.getElementById('zMaj').textContent));
+  console.log(`::notice::Mise à jour : ${await page.textContent('#zMaj small')}`);
+  await page.screenshot({ path: path.join(captures, 'reglages.png') });
+  assert.equal(statSync(ancien).size, statSync(exe).size, "l'ancien exe n'a pas été remplacé");
 
   // Ces adresses dépendent d'autres sites : on signale seulement celles qui ne répondent plus.
   const bilan = [];
@@ -92,10 +146,10 @@ async function main() {
   await page.click('#ouvre');
   await page.fill('#url', `http://127.0.0.1:${serveur.address().port}/get.php?username=a&password=b`);
   await page.click('#fu button');
-  await page.waitForFunction(() => /^1 chaîne,/.test(document.getElementById('etat').textContent), null, { timeout: 10_000 });
+  await page.waitForFunction(() => /^1 chaîne /.test(document.getElementById('etat').textContent), null, { timeout: 10_000 });
 
   assert.deepEqual(erreurs, []);
-  console.log('::notice::Appli ouverte, film MP4, MKV et flux HLS lus');
+  console.log('::notice::Appli ouverte, films MP4 et MKV, flux HLS, aperçus, mode télé, thèmes et remplacement de l’exe vérifiés');
   // L'appli se ferme avant d'avoir répondu à la demande.
   await (await chrome.newBrowserCDPSession()).send('Browser.close').catch(() => {});
 }

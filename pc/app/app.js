@@ -24,6 +24,10 @@ const P = {
   ret: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   edit: '<path d="M4 20h4L20 8l-4-4L4 16z"/>',
   bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  reduire: '<path d="M3 8h5V3M21 8h-5V3M3 16h5v5M21 16h-5v5"/>',
+  listeTv:
+    '<rect x="3" y="4" width="7" height="6" rx="1"/><rect x="3" y="14" width="7" height="6" rx="1"/><path d="M14 6h7M14 9h4M14 16h7M14 19h4"/>',
+  reglages: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   rec: '<path d="M12 6 5 12l7 6zM20 6l-7 6 7 6z"/>',
   av: '<path d="m12 6 7 6-7 6zM4 6l7 6-7 6z"/>',
 };
@@ -282,13 +286,18 @@ async function sauveB() {
 /* ---------- briques ---------- */
 const barre = (n) => `<span class="cord"><i style="width:${Math.max(0, Math.min(100, n)).toFixed(1)}%"></i></span>`,
   cord = (p) => barre(pct(p));
-const img = (l) => (/^https?:/i.test(l || '') ? `<img src="${esc(l)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '');
-const mark = (c) => `<span class="mark" style="background:${c.c}" aria-hidden="true">${esc(c.m)}${img(c.logo)}</span>`;
-const vis = (x, f = 'p') => `<span class="vis ${f}" style="background:${x.c}"><em>${esc(x.nom)}</em>${img(x.logo)}</span>`;
+const img = (l, c) =>
+  /^https?:/i.test(l || '') ? `<img class="${c}" src="${esc(l)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '';
+/** Tuile : l'aperçu pris dans le flux, sinon l'affiche ou le logo de la playlist, sinon une simple icône. */
+const vis = (x, f = 'p', grand = false) => {
+  const cle = (grand ? Apercus.GRAND : '') + x.id,
+    icone = ico(x.type == 'live' ? 'tv' : x.type);
+  return `<span class="vis ${f}" data-ap="${esc(cle)}">${icone}${img(x.logo, x.type == 'live' ? 'lo' : 'po')}${Apercus.balise(cle)}</span>`;
+};
 document.addEventListener(
   'error',
   (e) => {
-    if (e.target.tagName == 'IMG' && /mark|vis/.test(e.target.parentNode?.className)) e.target.remove();
+    if (e.target.tagName == 'IMG' && e.target.parentNode?.classList.contains('vis')) e.target.remove();
   },
   true,
 );
@@ -306,7 +315,7 @@ function carte(x, d) {
   const c = d ? croix(x.id, d) : etoile(x.id);
   if (x.type == 'live') {
     const p = now(x);
-    return `<div class="aff"><button data-id="${esc(x.id)}">${vis(x, 'l')}<b class="cut">${esc(p ? p.t : x.nom)}</b><small class="cut">${esc(x.nom)}${p ? `, jusqu'à ${h(p.b)}` : ''}</small></button>${c}</div>`;
+    return `<div class="aff"><button data-id="${esc(x.id)}">${vis(x, 'l')}<b class="cut">${esc(p ? p.t : x.nom)}</b><small class="cut">${esc(p ? `${x.nom}, jusqu'à ${h(p.b)}` : x.cat)}</small></button>${c}</div>`;
   }
   const p = pos[x.id];
   return `<div class="aff"><button data-f="${esc(x.id)}"><span class="cad">${vis(x)}${p && !p.vu ? barre((p.t / p.d) * 100) : ''}</span><b class="cut">${esc(x.nom)}</b><small class="cut">${esc(sous(x))}</small></button>${c}</div>`;
@@ -333,25 +342,15 @@ const neuf =
   '<b>Nouveau dossier</b></span></span></button>';
 let tb,
   annule = null;
-function dit(t, undo) {
+function dit(t, undo, bouton = 'Annuler') {
   annule = undo || null;
-  if (vue == 'direct' && !undo && !document.querySelector('dialog[open]')) {
-    $('bulle').textContent = t;
-    $('bulle').classList.add('on');
-  } else {
-    $('pop').children[1].textContent = t;
-    $('pop').children[2].hidden = !undo;
-    $('pop').classList.add('on');
-    (document.querySelector('dialog[open]') || document.body).append($('pop'));
-  }
+  $('pop').children[1].textContent = t;
+  $('pop').children[2].hidden = !undo;
+  $('pop').children[2].textContent = bouton;
+  $('pop').classList.add('on');
+  (document.querySelector('dialog[open]') || (document.body.classList.contains('tele') ? $('ecran') : document.body)).append($('pop'));
   clearTimeout(tb);
-  tb = setTimeout(
-    () => {
-      $('bulle').classList.remove('on');
-      $('pop').classList.remove('on');
-    },
-    undo ? 7000 : 3500,
-  );
+  tb = setTimeout(() => $('pop').classList.remove('on'), undo ? 7000 : 3500);
 }
 $('pop').children[2].onclick = () => {
   annule?.();
@@ -384,8 +383,8 @@ function rAccueil() {
   const lig = (t, v, l, c, w) =>
     c ? `<div class="lig"><h2>${t}</h2><button data-va="${v}">${l}</button></div><div class="${w}">${c}</div>` : '';
   $('accueil').innerHTML =
-    `<div class="une"${ec.length ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}><div class="haut a"><div class="titre"><h1>${t}</h1><p>${pl(L.length, 'chaîne')}, ${pl(B.films.length, 'film')} et ${pl(B.series.length, 'série')}</p></div><img src="${$('perso').src}" alt="Le monstre, accoudé au-dessus de l'écran"></div>
- ${f ? `<div class="hero">${vis(f, 'l')}<div class="bas"><div><small class="cut">${f.type == 'live' ? 'En direct sur ' + esc(f.nom) + (p ? `, jusqu'à ${h(p.b)}` : '') : esc(sous(f))}</small><h2 class="cut">${esc(p ? p.t : f.nom)}</h2></div><button class="btn" ${f.type == 'live' ? 'data-id' : 'data-f'}="${esc(f.id)}">${ico('play')}Regarder</button></div></div>` : ''}
+    `<div class="une"${ec.length ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}><div class="haut a"><div class="titre"><h1>${t}</h1><p>${compte(B)}</p></div><img src="${$('perso').src}" alt="Le monstre, accoudé au-dessus de l'écran"></div>
+ ${f ? `<div class="hero">${vis(f, 'l', true)}<div class="bas"><div><small class="cut">${f.type == 'live' ? (p ? `En direct sur ${esc(f.nom)}, jusqu'à ${h(p.b)}` : 'En direct') : esc(sous(f))}</small><h2 class="cut">${esc(p ? p.t : f.nom)}</h2></div>${f.type == 'live' ? `<button class="btn b" data-tele="${esc(f.id)}">${ico('full')}Plein écran</button><button class="btn p" data-id="${esc(f.id)}">${ico('play')}Regarder</button>` : `<button class="btn p" data-f="${esc(f.id)}">${ico('play')}Regarder</button>`}</div></div>` : ''}
  ${ec.length ? `<section class="repr"><h2>Reprendre</h2>${ec.map((e) => `<button class="l" data-joue="${esc(e.id)}">${vis(e.x, 'l')}<span><b class="cut">${esc(e.x.nom)}</b><small class="cut">${esc(e.sous)}</small><small class="num">Encore ${mn(e.p.d - e.p.t)}</small>${barre((e.p.t / e.p.d) * 100)}</span></button>`).join('')}</section>` : ''}</div>` +
     lig(
       'Films',
@@ -536,19 +535,20 @@ function rCats() {
     .slice(0, 80)
     .map((c) => `<button data-cat="${esc(c)}" aria-pressed="${c == cat}">${esc(c)}</button>`)
     .join('');
-  $('cats').innerHTML = x;
-  $('cats2').innerHTML = x;
+  for (const i of ['cats', 'cats2', 'cats3']) $(i).innerHTML = x;
 }
+const lignes = (xs, n) =>
+  xs
+    .slice(0, n)
+    .map((c) => {
+      const p = now(c);
+      return `<button class="ch" data-id="${esc(c.id)}" aria-current="${c == cur}">${vis(c, 'l')}<span class="t"><b class="cut">${esc(c.nom)}</b><small class="cut">${esc(p ? p.t : c.cat)}</small>${p ? cord(p) : ''}</span><span class="n num">${c.n}</span></button>`;
+    })
+    .join('');
 function rListe() {
   const f = filtre();
   $('liste').innerHTML =
-    f
-      .slice(0, max)
-      .map((c) => {
-        const p = now(c);
-        return `<button class="ch" data-id="${esc(c.id)}" aria-current="${c == cur}">${mark(c)}<span class="t"><b class="cut">${esc(c.nom)}</b><small class="cut">${esc(p ? p.t : c.cat)}</small>${p ? cord(p) : ''}</span><span class="n num">${c.n}</span></button>`;
-      })
-      .join('') + (f.length > max ? `<button class="btn s" id="plus" style="width:100%;margin:8px 0">Afficher la suite</button>` : '') ||
+    lignes(f, max) + (f.length > max ? `<button class="btn s" id="plus" style="width:100%;margin:8px 0">Afficher la suite</button>` : '') ||
     `<p class="vide">${cat == 'Favoris' && !$('q').value ? 'Aucune chaîne en favori. Ajoute-la avec le bouton Favori sous le lecteur' : 'Rien à ce nom dans tes chaînes'}</p>`;
 }
 const estRap = (c, p) => rap.some((r) => r.id == c.id && r.a == p.a);
@@ -564,9 +564,10 @@ function rFiche() {
   }
   const p = now(c),
     f = fav.has(c.id);
-  $('meta').innerHTML = `<span class="live">En direct</span><span>${esc(c.nom)}</span><span>${esc(c.cat)}</span>`;
+  $('meta').innerHTML = `<span class="live">En direct</span>${p ? `<span>${esc(c.nom)}</span>` : ''}<span>${esc(c.cat)}</span>`;
   $('titre').textContent = p ? p.t : c.nom;
   $('desc').textContent = p ? p.d : 'Pas de programme pour cette chaîne. Ajoute ton fichier XMLTV pour le voir ici.';
+  Tele.bandeau();
   $('prog').hidden = !p;
   if (p) $('prog').innerHTML = `<span>${h(p.a)}</span>${cord(p)}<span>${h(p.b)}</span>`;
   $('actD').innerHTML =
@@ -575,7 +576,8 @@ function rFiche() {
   $('suite').innerHTML = s.length
     ? `<h2 class="sec">Ensuite sur ${esc(c.nom)}</h2><div class="suite">${s.map((p) => `<div><time class="num">${h(p.a)}</time><span class="cut">${esc(p.t)}</span><small class="num">${Math.round((p.b - p.a) / MIN)} min</small>${cloche(c, p)}</div>`).join('')}</div>`
     : '';
-  const a = L.filter((x) => x != c && x.cat == c.cat).slice(0, 5);
+  const autres = L.filter((x) => x != c),
+    a = [...autres.filter((x) => x.cat == c.cat).slice(0, 8), ...autres.filter((x) => x.cat != c.cat).slice(0, 8)].slice(0, 8);
   $('hA').hidden = $('ailleurs').hidden = !a.length;
   $('ailleurs').innerHTML = a.map((x) => carte(x)).join('');
 }
@@ -591,7 +593,7 @@ function rGuide() {
     f
       .map(
         (c) =>
-          `<div class="lg"><button class="c" data-id="${esc(c.id)}">${mark(c)}<span class="cut" title="${esc(c.nom)}">${esc(c.nom)}</span></button><div class="r" style="width:${w}px">${
+          `<div class="lg"><button class="c" data-id="${esc(c.id)}">${vis(c, 'l')}<span class="cut" title="${esc(c.nom)}">${esc(c.nom)}</span></button><div class="r" style="width:${w}px">${
             c.pr
               .filter((p) => p.b > d && p.a < d + H * MIN)
               .map((p) => {
@@ -634,6 +636,7 @@ const REND = {
     rFiche();
   },
   lecture() {},
+  reglages: () => Reglages.dessiner(),
 };
 $('nav').innerHTML = NAV.map(([v, i, t]) => `<button data-va="${v}" data-v="${v}">${ico(i)}${t}</button>`).join('');
 const dessine = () => REND[vue]();
@@ -648,12 +651,12 @@ function route() {
     note();
     coupe();
     if (av == 'lecture') vod = null;
-    document.fullscreenElement && document.exitFullscreen();
+    Tele.mode(false);
   }
   vue = n;
   for (const k of Object.keys(REND)) $(ECR[k] || k).hidden = k != n;
   document
-    .querySelectorAll('#nav button')
+    .querySelectorAll('[data-v]')
     .forEach((b) =>
       b.dataset.v == (n == 'dossier' ? 'liste' : n) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'),
     );
@@ -665,7 +668,7 @@ function route() {
     for (const b of ['bRec', 'bAv']) $(b).hidden = l;
     joue();
   }
-  if (av != n || n == 'dossier') scrollTo(0, 0);
+  if (av != n || n == 'dossier') $('pages').scrollTop = 0;
 }
 function va(v) {
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -691,12 +694,20 @@ const lib = (u, g) =>
     };
     document.head.append(s);
   }));
+const LIBS = { hls: '../node_modules/hls.js/dist/hls.min.js', ts: '../node_modules/mpegts.js/dist/mpegts.js' };
+const sorteDeFlux = (u, film) => {
+  const ch = new URL(u).pathname;
+  if ((film && !/\.(m3u8|ts)$/i.test(ch)) || /\.(mp4|webm|mp3|mkv)$/i.test(ch)) return 'fichier';
+  return /\.ts$/i.test(ch) || !/\.\w{2,5}$/.test(ch) ? 'ts' : 'hls';
+};
 const rate = (t, p) => {
   $('msg').hidden = false;
   $('msg').innerHTML = `<h2>${esc(t)}</h2><p>${esc(p)}</p>`;
 };
 function coupe() {
   essai++;
+  Apercus.lecteur('');
+  Tele.connexion();
   vid.onerror = null;
   try {
     moteur?.destroy();
@@ -707,57 +718,67 @@ function coupe() {
 }
 function rCtl() {
   $('bPlay').innerHTML = ico(pause ? 'play' : 'pause');
+  Tele.montrer();
   $('bPlay').ariaLabel = pause ? 'Lecture' : 'Pause';
   $('bMute').innerHTML = ico(vid.muted ? 'mute' : 'vol');
   $('bMute').ariaLabel = vid.muted ? 'Remettre le son' : 'Couper le son';
 }
-async function joue() {
-  coupe();
-  const moi = essai,
-    film = vue == 'lecture',
+/** Une chaîne qui refuse la première demande en a droit à une deuxième : le serveur libère parfois la place en retard. */
+async function joue(encore = true) {
+  const film = vue == 'lecture',
     c = film ? vod : cur;
+  if (c) Tele.geler(film ? c.x.id : c.id);
+  coupe();
+  const moi = essai;
   pause = false;
   $('msg').hidden = true;
+  Tele.bandeau();
   if (!c) {
     vid.hidden = true;
     rate('Aucune chaîne', 'Ta playlist ne contient que des films ou des séries');
     return rCtl();
   }
-  $('src').textContent = film ? '' : c.nom;
   vid.hidden = false;
-  rate('Connexion à ' + c.nom, 'Ça peut prendre quelques secondes');
+  Tele.connexion(c.nom);
+  Apercus.lecteur(c.url);
+  rCtl();
   const ko = () => {
-    if (moi == essai) {
-      coupe();
-      rate(
-        film ? 'Lecture impossible' : 'Cette chaîne ne répond pas',
-        film
-          ? "Le fichier est injoignable, ou son format n'est pas pris en charge (souvent le cas des .avi)."
-          : 'Le flux est coupé ou son serveur refuse la connexion. Zappe ou réessaie avec le bouton lecture.',
-      );
-      pause = true;
-      rCtl();
+    if (moi != essai) return;
+    coupe();
+    if (encore && !film) {
+      const la = essai;
+      Tele.connexion(c.nom);
+      setTimeout(() => la == essai && joue(false), 1500);
+      return;
     }
+    rate(
+      film ? 'Lecture impossible' : 'Cette chaîne ne répond pas',
+      film
+        ? "Le fichier est injoignable, ou son format n'est pas pris en charge (souvent le cas des .avi)."
+        : 'Le flux est coupé ou son serveur refuse la connexion. Zappe ou réessaie avec le bouton lecture.',
+    );
+    pause = true;
+    rCtl();
   };
   const lance = () => {
     if (film && c.t > 0) vid.currentTime = c.t;
     vid.play().catch((e) => {
       if (moi == essai && e.name == 'NotAllowedError') {
         pause = true;
-        $('msg').hidden = true;
+        Tele.arrivee();
         rCtl();
       }
     });
   };
   try {
     const u = c.url,
-      ch = new URL(u).pathname;
-    if ((film && !/\.(m3u8|ts)$/i.test(ch)) || /\.(mp4|webm|mp3|mkv)$/i.test(ch)) {
+      sorte = sorteDeFlux(u, film);
+    if (sorte == 'fichier') {
       vid.src = u;
       vid.onerror = ko;
       vid.addEventListener('loadedmetadata', () => moi == essai && lance(), { once: true });
-    } else if (/\.ts$/i.test(ch) || !/\.\w{2,5}$/.test(ch)) {
-      const m = await lib('../node_modules/mpegts.js/dist/mpegts.js', 'mpegts');
+    } else if (sorte == 'ts') {
+      const m = await lib(LIBS.ts, 'mpegts');
       if (moi != essai) return;
       moteur = m.createPlayer({ type: 'mpegts', isLive: !film, url: u });
       moteur.on(m.Events.ERROR, ko);
@@ -765,28 +786,32 @@ async function joue() {
       moteur.load();
       lance();
     } else {
-      const H = await lib('../node_modules/hls.js/dist/hls.min.js', 'Hls');
+      const H = await lib(LIBS.hls, 'Hls');
       if (moi != essai) return;
-      if (H.isSupported()) {
-        moteur = new H();
-        moteur.on(H.Events.ERROR, (_, e) => e.fatal && ko());
-        moteur.on(H.Events.MANIFEST_PARSED, lance);
-        moteur.loadSource(u);
-        moteur.attachMedia(vid);
-      } else {
-        vid.src = u;
-        vid.onerror = ko;
-        lance();
-      }
+      moteur = new H({ capLevelToPlayerSize: true, abrEwmaDefaultEstimate: 4e6, backBufferLength: 30 });
+      moteur.on(H.Events.ERROR, (_, e) => e.fatal && ko());
+      moteur.on(H.Events.MANIFEST_PARSED, lance);
+      moteur.loadSource(u);
+      moteur.attachMedia(vid);
     }
   } catch {
     ko();
   }
 }
+/** Le lecteur fournit lui-même l'aperçu de ce qu'il joue. */
+let photo = 0;
+function photographier() {
+  const x = vue == 'lecture' ? vod?.x : vue == 'direct' ? cur : null;
+  if (!x || vid.paused || (x.type != 'live' && x.logo) || Date.now() - photo < 6e4) return;
+  if (Apercus.depuis(vid, x.id)) photo = Date.now();
+}
 vid.onplaying = () => {
   $('msg').hidden = true;
   pause = false;
+  Tele.arrivee();
   rCtl();
+  photo = 0;
+  setTimeout(photographier, 3000);
 };
 vid.ontimeupdate = () => {
   if (vue == 'lecture' && vod && vid.duration) {
@@ -870,12 +895,9 @@ function met(c, bavard = true) {
   joue();
   rListe();
   rFiche();
-  $('zap').textContent = `${c.n}  ${c.nom}`;
-  $('zap').hidden = false;
-  clearTimeout(met.t);
-  met.t = setTimeout(() => ($('zap').hidden = true), 2000);
+  $('zap').hidden = true;
   document.querySelector('.ch[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
-  if (innerWidth <= 900 && bavard) scrollTo({ top: 0 });
+  if (bavard) $('pages').scrollTo({ top: 0, behavior: Options.anime() ? 'smooth' : 'auto' });
 }
 const saute = (d) => {
   const f = filtre(),
@@ -901,12 +923,7 @@ const muet = () => {
     vid.muted = !vid.muted;
     rCtl();
   },
-  plein = () =>
-    document.fullscreenElement
-      ? document.exitFullscreen()
-      : $('ecran')
-          .requestFullscreen?.()
-          .catch(() => dit('Plein écran indisponible'));
+  plein = () => Tele.mode(!Tele.plein());
 function rappel(id, a) {
   const c = IDX.get(id),
     p = c?.pr.find((p) => p.a == a);
@@ -1052,7 +1069,7 @@ function rRes() {
               r
                 .map((x) => {
                   const y = d?.items.includes(x.id);
-                  return `<button class="rl" ${d ? `data-tog="${esc(x.id)}" aria-pressed="${y}"` : x.type == 'live' ? `data-id="${esc(x.id)}"` : `data-f="${esc(x.id)}"`}>${x.type == 'live' ? mark(x) : vis(x)}<span class="t"><b class="cut">${esc(x.nom)}</b><small class="cut">${esc(sous(x))}</small></span>${d ? ico(y ? 'ok' : 'plus') : ''}</button>`;
+                  return `<button class="rl" ${d ? `data-tog="${esc(x.id)}" aria-pressed="${y}"` : x.type == 'live' ? `data-id="${esc(x.id)}"` : `data-f="${esc(x.id)}"`}>${vis(x, x.type == 'live' ? 'l' : 'p')}<span class="t"><b class="cut">${esc(x.nom)}</b><small class="cut">${esc(sous(x))}</small></span>${d ? ico(y ? 'ok' : 'plus') : ''}</button>`;
                 })
                 .join('')
           : '';
@@ -1078,7 +1095,16 @@ const etat = (t, e) => {
     $('etat').textContent = t;
     $('etat').classList.toggle('err', !!e);
   },
-  compte = (b) => `${pl(b.live.length, 'chaîne')}, ${pl(b.films.length, 'film')} et ${pl(b.series.length, 'série')}`;
+  compte = (b) =>
+    new Intl.ListFormat('fr').format(
+      [
+        [b.live, 'chaîne'],
+        [b.films, 'film'],
+        [b.series, 'série'],
+      ]
+        .filter(([l]) => l.length)
+        .map(([l, nom]) => pl(l.length, nom)),
+    );
 const resume = () => etat(compte(B) + ' dans ta playlist');
 function change(b) {
   coupe();
@@ -1140,6 +1166,7 @@ $('ouvre').onclick = () => {
 
 /* ---------- branchements ---------- */
 $('ouvre').innerHTML = ico('plus') + '<span>Playlist</span>';
+$('bReg').innerHTML = ico('reglages');
 $('bRech').innerHTML = ico('search') + '<span>Rechercher</span>';
 $('bRech').onclick = () => recherche();
 for (const i of ['ir', 'ir2']) {
@@ -1155,7 +1182,7 @@ for (const [b, i, l, f] of [
   ['bNext', 'next', 'Chaîne suivante', () => saute(1)],
   ['bRec', 'rec', 'Reculer de 10 secondes', () => cherche(vod.t - 10)],
   ['bAv', 'av', 'Avancer de 10 secondes', () => cherche(vod.t + 10)],
-  ['bFull', 'full', 'Plein écran', plein],
+  ['bFull', 'full', 'Mode télé', plein],
 ]) {
   $(b).innerHTML = ico(i);
   $(b).ariaLabel = l;
@@ -1177,7 +1204,7 @@ document.querySelectorAll('dialog').forEach((d) => {
   d.addEventListener('click', (e) => {
     if (e.target == d) d.close();
   });
-  d.addEventListener('close', () => document.body.append($('pop')));
+  d.addEventListener('close', () => d.contains($('pop')) && document.body.append($('pop')));
 });
 document.addEventListener('change', (e) => {
   const k = e.target.dataset?.tri;
@@ -1197,12 +1224,18 @@ document.addEventListener('click', (e) => {
     max = 150;
     rCats();
     vue == 'guide' ? rGuide() : rListe();
+    Tele.remplir();
   } else if (d.va) va(d.va);
   else if (d.rap) rappel(d.rap, +d.a);
   else if (d.fav) favori(d.fav);
   else if (d.id) {
     document.querySelectorAll('dialog[open]').forEach((x) => x.close());
-    met(IDX.get(d.id));
+    const direct = vue == 'direct';
+    met(IDX.get(d.id), !b.closest('#liste, #tiroir'));
+    if (direct) Tele.fermer();
+  } else if (d.tele) {
+    met(IDX.get(d.tele));
+    Tele.mode(true);
   } else if (d.f) {
     $('dR').close();
     fiche(d.f);
@@ -1273,6 +1306,7 @@ addEventListener('keydown', (e) => {
     if (e.key == 'Escape') e.target.blur();
     return;
   }
+  if (!seek && Tele.touche(e)) return e.preventDefault();
   const k = e.key.toLowerCase(),
     btn = e.target.tagName == 'BUTTON',
     D = vue == 'direct',
@@ -1287,14 +1321,13 @@ addEventListener('keydown', (e) => {
     tape = (tape + k).slice(-5);
     $('zap').textContent = tape;
     $('zap').hidden = false;
-    clearTimeout(met.t);
     clearTimeout(tt);
     tt = setTimeout(() => {
       const c = L[+tape - 1];
       tape = '';
+      $('zap').hidden = true;
       if (c) met(c, false);
       else {
-        $('zap').hidden = true;
         dit('Pas de chaîne à ce numéro');
       }
     }, 900);
@@ -1321,6 +1354,7 @@ setInterval(() => {
   const n = rap.length;
   rap = rap.filter((r) => r.a > t);
   if (n != rap.length) garde('rap', rap);
+  photographier();
   if (vue != 'direct' || !cur) return;
   const p = now(cur);
   if (p != dp) {
@@ -1331,11 +1365,18 @@ setInterval(() => {
 addEventListener('resize', () => {
   if (vue == 'guide') rGuide();
 });
-(async () => {
+addEventListener('DOMContentLoaded', async () => {
   let b = null;
   try {
     b = await idb((s) => s.get('base'));
   } catch {}
+  await Apercus.charger();
   pose(b || m3u(await window.shbtv.playlistTest()));
-  route();
-})();
+  if (Options.lire('reprendre') && cur) {
+    history.replaceState(null, '', '#direct');
+    route();
+    Tele.mode(true);
+  } else route();
+  document.body.classList.add('pret');
+  if (Options.lire('majAuto')) setTimeout(Reglages.verifierSeul, 4000);
+});
