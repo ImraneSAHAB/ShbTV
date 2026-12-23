@@ -68,7 +68,7 @@ async function main() {
   };
   const chaine = async (nom) => {
     await page.click('[data-v=direct]');
-    await page.locator('.ch', { hasText: nom }).click();
+    await page.locator('#liste .ch', { hasText: nom }).click();
     await attendre(500);
     return lit(20);
   };
