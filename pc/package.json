@@ -38,7 +38,7 @@
       }
     ],
     "win": {
-      "icon": "build/icon.png"
+      "icon": "icone.png"
     },
     "portable": {
       "artifactName": "ShbTV-PC.exe"
