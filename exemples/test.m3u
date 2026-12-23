@@ -1,17 +1,17 @@
 #EXTM3U
-#EXTINF:-1 group-title="Chaînes gratuites",Le Figaro TV
+#EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/f/f8/Le_Figaro_logo.svg" group-title="Chaînes gratuites",Le Figaro TV
 https://figarotv-live.freecaster.com/live/freecaster/figarotv.m3u8
-#EXTINF:-1 group-title="Chaînes gratuites",Arte
+#EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/4/43/Arte_Logo_2017.svg" group-title="Chaînes gratuites",Arte
 https://artesimulcast.akamaized.net/hls/live/2031003/artelive_fr/index.m3u8
-#EXTINF:-1 group-title="Chaînes gratuites",TV5 Monde Info
+#EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/5/54/Logo_TV5Monde_2025.svg" group-title="Chaînes gratuites",TV5 Monde Info
 https://ott.tv5monde.com/Content/HLS/Live/channel(info)/index.m3u8
 #EXTINF:-1 group-title="Flux de test",Test Tears of Steel
 https://storage.googleapis.com/shaka-demo-assets/tos/hls.m3u8
 #EXTINF:-1 group-title="Flux de test",Test Angel One
 https://storage.googleapis.com/shaka-demo-assets/angel-one-hls/hls.m3u8
-#EXTINF:-1 group-title="Films libres",Big Buck Bunny (2008)
+#EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Big_buck_bunny_poster_big.jpg/500px-Big_buck_bunny_poster_big.jpg" group-title="Films libres",Big Buck Bunny (2008)
 https://storage.googleapis.com/exoplayer-test-media-0/BigBuckBunny_320x180.mp4
-#EXTINF:-1 group-title="Films libres",Tears of Steel (2012)
+#EXTINF:-1 tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/70/Tos-poster.png/500px-Tos-poster.png" group-title="Films libres",Tears of Steel (2012)
 https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov
 #EXTINF:-1 group-title="Vérifications",Test fichier MKV
 https://storage.googleapis.com/exoplayer-test-media-1/mkv/android-screens-lavf-56.36.100-aac-avc-main-1280x720.mkv

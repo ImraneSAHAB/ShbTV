@@ -42,8 +42,8 @@ const Apercus = (() => {
   };
   const adresse = (x) => x.url ?? x.sais?.[0]?.eps[0]?.url;
 
-  /** Sans affiche dans la playlist, un film ou une série a besoin d'une image. Une chaîne en a toujours besoin. */
-  const utile = (x) => x && (x.type == 'live' || !x.logo) && adresse(x);
+  /** Un film qui a son affiche n'a besoin d'une image du flux qu'en grand, sur l'accueil. */
+  const utile = (x, cle) => x && (x.type == 'live' || !affiche(x) || cle.startsWith(GRAND)) && adresse(x);
   const large = (cle) => (cle.startsWith(GRAND) ? 1280 : LARGEUR);
   const perime = (x, cle) => {
     const i = images.get(cle);
@@ -54,13 +54,14 @@ const Apercus = (() => {
     const vieux = images.get(cle);
     images.set(cle, image);
     document.querySelectorAll(`[data-ap="${CSS.escape(cle)}"]`).forEach((e) => {
-      const ancien = e.querySelector('img.ap');
+      const ancien = e.querySelector('img.ap:not(.part)');
       const i = new Image();
       i.className = 'ap neuf';
       i.alt = '';
       i.src = image.url;
       i.decode().then(
         () => {
+          if (e.dataset.ap != cle) return;
           if (ancien) ancien.after(i);
           else e.append(i);
           setTimeout(() => ancien?.remove(), 400);
@@ -68,7 +69,7 @@ const Apercus = (() => {
         () => {},
       );
     });
-    if (vieux) setTimeout(() => URL.revokeObjectURL(vieux.url), 2000);
+    if (vieux && vieux != image) setTimeout(() => URL.revokeObjectURL(vieux.url), 2000);
   }
 
   async function garder(cle, blob) {
@@ -197,7 +198,7 @@ const Apercus = (() => {
 
   function demander(cle) {
     const x = IDX.get(cle.replace(GRAND, ''));
-    if (!utile(x) || !perime(x, cle) || Date.now() - (rates.get(cle) || 0) < 2 * FRAIS) return;
+    if (!utile(x, cle) || !perime(x, cle) || Date.now() - (rates.get(cle) || 0) < 2 * FRAIS) return;
     attente.set(cle, x);
     reveiller();
   }
@@ -223,6 +224,37 @@ const Apercus = (() => {
           n.querySelectorAll?.('[data-ap]').forEach((e) => vue.observe(e));
         }
   }).observe(document.body, { childList: true, subtree: true });
+  /* Une chaîne montre son logo : son aperçu vient quand la souris s'arrête sur sa carte. */
+  let survolee = null,
+    pause = 0;
+  function quitter() {
+    clearTimeout(pause);
+    if (!survolee) return;
+    const t = survolee;
+    survolee = null;
+    vue.unobserve(t);
+    visibles.delete(t);
+    attente.delete(t.dataset.ap);
+    delete t.dataset.ap;
+    t.querySelectorAll('.ap').forEach((i) => {
+      i.classList.add('part');
+      setTimeout(() => i.remove(), 200);
+    });
+  }
+  document.addEventListener('pointerover', (e) => {
+    const t = e.target.closest?.('.aff')?.querySelector('.vis.l:has(.lo)');
+    if (t && t == survolee) return;
+    quitter();
+    if (!t || t.dataset.ap || !Options.lire('apercus')) return;
+    pause = setTimeout(() => {
+      if (!t.isConnected) return;
+      survolee = t;
+      t.dataset.ap = t.dataset.x;
+      const connue = images.get(t.dataset.x);
+      if (connue) poser(t.dataset.x, connue);
+      vue.observe(t);
+    }, 350);
+  });
   const revoir = () => visibles.forEach((e) => e.isConnected && demander(e.dataset.ap));
   setInterval(revoir, 6e4);
   document.addEventListener('visibilitychange', () => !document.hidden && revoir());

@@ -89,7 +89,7 @@ const Reglages = (() => {
 ${choix('taille', "Taille de l'interface", 'Pour la lire de près ou depuis le canapé', TAILLES)}
 ${bouton('animations', 'Animations', 'Fondus entre les pages, les chaînes et les menus')}</section>
 <section><h2>Image</h2>
-${bouton('apercus', 'Aperçus des chaînes et des films', "Une petite image prise dans chaque flux visible à l'écran. À couper si ton abonnement refuse une deuxième connexion")}
+${bouton('apercus', 'Aperçus des chaînes et des films', "Une image du flux quand tu passes sur une chaîne, et pour ce qui n'a ni logo ni affiche. À couper si ton abonnement refuse une deuxième connexion")}
 ${bouton('ambiance', 'Fond assorti', "Remplit les bandes noires avec les couleurs de l'image")}
 ${bouton('reprendre', 'Ouvrir en mode télé', 'ShbTV démarre en plein écran sur ta dernière chaîne')}</section>
 <section><h2>Mises à jour</h2><div class="rg" id="zMaj"></div>

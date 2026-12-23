@@ -47,9 +47,9 @@ async function main() {
   const ouverture = ((Date.now() - depart) / 1000).toFixed(1);
   assert.match(await page.textContent('#accueil .titre p'), /5 chaînes et 3 films/);
   assert.ok(await page.evaluate(() => navigator.windowControlsOverlay.visible), "les boutons de la fenêtre ne sont pas dans l'en-tête");
-  // Aucune image dans la playlist : celle-ci vient forcément du film.
+  // Ce film n'a pas d'affiche dans la playlist : l'image de sa jaquette vient forcément de lui.
   await page.locator('#accueil .rang').first().scrollIntoViewIfNeeded();
-  await page.waitForSelector('#accueil [data-f*="Big Buck"] img.ap', { timeout: 45_000 });
+  await page.waitForSelector('#accueil [data-f*="MKV"] img.ap', { timeout: 45_000 });
   await page.screenshot({ path: path.join(captures, 'accueil.png') });
 
   const lit = async (secondes) => {
@@ -77,6 +77,19 @@ async function main() {
   assert.ok(await film('Test fichier MKV'), 'le fichier MKV ne démarre pas');
   assert.ok(await chaine('Test Tears of Steel'), 'le flux HLS ne démarre pas');
   await page.screenshot({ path: path.join(captures, 'direct.png') });
+
+  // Logos et affiches viennent d'un autre site : on signale ceux qui manquent.
+  await page.click('[data-v=films]');
+  await attendre(4000);
+  const images = await page.evaluate(() =>
+    [...L.slice(0, 3), ...B.films.slice(0, 2)].map((x) => {
+      const i = document.querySelector(`${x.type === 'live' ? '#liste' : '#films'} [data-x="${CSS.escape(x.id)}"] :is(.lo, .po)`);
+      return [x.nom, i?.naturalWidth > 0 ? `${i.naturalWidth}x${i.naturalHeight}` : '', Logos.fond(x.logo)];
+    }),
+  );
+  for (const [nom, taille, fond] of images)
+    console.log(`::${taille ? 'notice' : 'warning'}::Image de ${nom} : ${taille || 'absente'} ${fond && `sur fond ${fond}`}`);
+  await page.click('[data-v=direct]');
 
   // Mode télé : toute la fenêtre, puis une autre chaîne choisie dans la liste avec les flèches.
   const tele = () => page.evaluate(() => [document.body.classList.contains('tele'), innerHeight === screen.height]);

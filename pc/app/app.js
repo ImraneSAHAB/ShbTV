@@ -286,18 +286,38 @@ async function sauveB() {
 /* ---------- briques ---------- */
 const barre = (n) => `<span class="cord"><i style="width:${Math.max(0, Math.min(100, n)).toFixed(1)}%"></i></span>`,
   cord = (p) => barre(pct(p));
-const img = (l, c) =>
-  /^https?:/i.test(l || '') ? `<img class="${c}" src="${esc(l)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '';
-/** Tuile : l'aperçu pris dans le flux, sinon l'affiche ou le logo de la playlist, sinon une simple icône. */
+/* Adresses d'images mortes : on ne les redemande pas avant le prochain lancement. */
+const cassees = new Set();
+const affiche = (x) => (/^https?:/i.test(x.logo || '') && !cassees.has(x.logo) ? x.logo : '');
+/**
+ * Tuile. Une chaîne montre son logo, un film ou une série son affiche.
+ * Sans image dans la playlist, on prend une image dans le flux ; un film a alors une jaquette avec son titre.
+ */
 const vis = (x, f = 'p', grand = false) => {
-  const cle = (grand ? Apercus.GRAND : '') + x.id,
-    icone = ico(x.type == 'live' ? 'tv' : x.type);
-  return `<span class="vis ${f}" data-ap="${esc(cle)}">${icone}${img(x.logo, x.type == 'live' ? 'lo' : 'po')}${Apercus.balise(cle)}</span>`;
+  const live = x.type == 'live',
+    u = affiche(x),
+    ap = grand || !u || (!live && f == 'l') ? (grand ? Apercus.GRAND : '') + x.id : '',
+    fond = live && Logos.fond(u),
+    titre = !u && !live && f == 'p';
+  return (
+    `<span class="vis ${f}${titre ? ' jaq' : ''}" data-x="${esc(x.id)}"${ap && ` data-ap="${esc(ap)}"`}${fond ? ` style="--logo:${esc(fond)}"` : ''}>${ico(live ? 'tv' : x.type)}` +
+    (u && !(grand && !live)
+      ? `<img class="${live ? 'lo' : 'po'}" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+      : '') +
+    (ap && Apercus.balise(ap)) +
+    (titre ? `<span class="tj"><b>${esc(x.nom)}</b>${x.an ? `<small class="num">${x.an}</small>` : ''}</span>` : '') +
+    '</span>'
+  );
 };
 document.addEventListener(
   'error',
-  (e) => {
-    if (e.target.tagName == 'IMG' && e.target.parentNode?.classList.contains('vis')) e.target.remove();
+  ({ target: i }) => {
+    const t = i.tagName == 'IMG' && i.closest('.vis');
+    if (!t) return;
+    const x = IDX.get(t.dataset.x);
+    if (i.className.startsWith('ap') || !x) return i.remove();
+    cassees.add(x.logo);
+    t.outerHTML = vis(x, t.classList.contains('l') ? 'l' : 'p', t.dataset.ap?.startsWith(Apercus.GRAND));
   },
   true,
 );
@@ -531,10 +551,7 @@ const filtre = () => {
 function rCats() {
   const cs = ['Toutes', 'Favoris', ...new Set(L.map((c) => c.cat))];
   if (!cs.includes(cat)) cat = 'Toutes';
-  const x = cs
-    .slice(0, 80)
-    .map((c) => `<button data-cat="${esc(c)}" aria-pressed="${c == cat}">${esc(c)}</button>`)
-    .join('');
+  const x = cs.map((c) => `<button data-cat="${esc(c)}" aria-pressed="${c == cat}">${esc(c)}</button>`).join('');
   for (const i of ['cats', 'cats2', 'cats3']) $(i).innerHTML = x;
 }
 const lignes = (xs, n) =>
@@ -802,7 +819,7 @@ async function joue(encore = true) {
 let photo = 0;
 function photographier() {
   const x = vue == 'lecture' ? vod?.x : vue == 'direct' ? cur : null;
-  if (!x || vid.paused || (x.type != 'live' && x.logo) || Date.now() - photo < 6e4) return;
+  if (!x || vid.paused || Date.now() - photo < 6e4) return;
   if (Apercus.depuis(vid, x.id)) photo = Date.now();
 }
 vid.onplaying = () => {
@@ -1190,6 +1207,17 @@ for (const [b, i, l, f] of [
 }
 $('bPlay').onclick = lecture;
 $('bMute').onclick = muet;
+/* La molette fait défiler les catégories, il peut y en avoir des dizaines. */
+document.addEventListener(
+  'wheel',
+  (e) => {
+    const c = e.target.closest?.('.cats');
+    if (!c || c.scrollWidth <= c.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    c.scrollLeft += e.deltaY;
+  },
+  { passive: false },
+);
 $('vol').oninput = (e) => {
   vid.volume = e.target.value / 100;
   vid.muted = false;
@@ -1371,7 +1399,11 @@ addEventListener('DOMContentLoaded', async () => {
     b = await idb((s) => s.get('base'));
   } catch {}
   await Apercus.charger();
-  pose(b || m3u(await window.shbtv.playlistTest()));
+  const test = m3u(await window.shbtv.playlistTest()),
+    urls = (x) => [...x.live, ...x.films, ...x.series].map((y) => y.url);
+  // La playlist de test vient avec l'appli : on prend toujours celle de cette version.
+  if (b && urls(b).every((u) => urls(test).includes(u))) b = null;
+  pose(b || test);
   if (Options.lire('reprendre') && cur) {
     history.replaceState(null, '', '#direct');
     route();

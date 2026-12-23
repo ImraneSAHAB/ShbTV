@@ -10,7 +10,8 @@ Télécharge `ShbTV-PC.exe` depuis [les versions](https://github.com/ImraneSAHAB
 
 En plus de la version télé : séries, guide TV, dossiers et recherche. L'appli s'ouvre avec une playlist de test gratuite.
 
-- **Aperçus** : une image prise dans chaque flux visible à l'écran, une à la fois, jamais sur le serveur en train de jouer. À couper dans Réglages si ton abonnement refuse une deuxième connexion.
+- **Catégories** : celles de ta playlist (`group-title`), avec les logos et les affiches qu'elle fournit (`tvg-logo`).
+- **Aperçus** : une image prise dans le flux quand la souris s'arrête sur une chaîne, et pour les titres sans logo ni affiche. Une à la fois, jamais sur le serveur en train de jouer. À couper dans Réglages si ton abonnement refuse une deuxième connexion.
 - **Mode télé** (touche F) : l'image en plein écran. Haut et bas changent de chaîne, gauche ou droite ouvrent la liste par-dessus l'image, Échap ferme.
 - **Réglages** : six thèmes, taille de l'interface, animations, démarrage en mode télé et mise à jour depuis les versions de ce dépôt.
 

@@ -486,9 +486,11 @@ select {
   place-items: center;
   overflow: hidden;
   border-radius: 16px;
-  background: var(--raise);
+  background: var(--logo, var(--raise));
   color: var(--mute);
   width: 100%;
+  container-type: inline-size;
+  transition: background-color 0.15s var(--e);
   box-shadow:
     0 1px 2px var(--ombre),
     0 8px 24px var(--ombre);
@@ -504,6 +506,9 @@ select {
   width: 28px;
   height: 28px;
 }
+.vis:has(img) > .i {
+  display: none;
+}
 .vis img {
   position: absolute;
   inset: 0;
@@ -514,10 +519,57 @@ select {
 }
 .vis .lo {
   object-fit: contain;
-  background: #fff;
-  padding: 16px;
+  padding: 8cqw 12cqw;
 }
-.vis .lo:has(~ .ap) {
+.vis .ap.part {
+  opacity: 0;
+  transition: opacity 0.2s var(--e);
+}
+/* jaquette d'un film sans affiche : une image du film, son titre dessous */
+.jaq {
+  background: #1c2044;
+  color: #a3acd6;
+}
+.jaq .ap {
+  height: 54%;
+}
+.jaq > .i {
+  align-self: start;
+  margin-top: 24cqw;
+}
+.tj {
+  position: absolute;
+  inset: 54% 0 0;
+  padding: 8cqw;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  overflow: hidden;
+  color: #fff;
+}
+.tj b {
+  font:
+    500 clamp(16px, 12.5cqw, 30px) / 1.1 Gabarito,
+    sans-serif;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tj small {
+  color: #bfc7ea;
+}
+@container (max-width: 120px) {
+  .tj {
+    display: none;
+  }
+  .vis .ap {
+    height: 100%;
+  }
+}
+.vis .lo:has(~ .ap:not(.part)) {
+  background: var(--logo, var(--raise));
   z-index: 1;
   inset: auto auto 8px 8px;
   width: 52px;
@@ -745,13 +797,15 @@ select {
 .hero > .vis .ap {
   object-position: 50% 30%;
 }
+.hero > .vis:not(:has(.ap)) {
+  background: var(--logo, var(--nuit));
+}
 .hero > .vis > .i {
   width: 48px;
   height: 48px;
   margin-bottom: 64px;
 }
 .hero > .vis .lo:not(:has(~ .ap)) {
-  background: none;
   padding: 48px 48px 128px;
 }
 .hero > .vis .lo:has(~ .ap) {
@@ -896,14 +950,6 @@ aside {
 .lg .vis > .i {
   width: 20px;
   height: 20px;
-}
-.ch .lo,
-.lg .lo {
-  padding: 6px;
-}
-.ch .lo:has(~ .ap),
-.lg .lo:has(~ .ap) {
-  display: none;
 }
 .ch[aria-current='true'] .vis::after {
   border: 2px solid var(--roi);
@@ -1966,11 +2012,10 @@ form .btn {
   width: 20px;
   height: 20px;
 }
-.rl .lo {
-  padding: 4px;
-}
-.rl .lo:has(~ .ap) {
-  display: none;
+.rl .vis.p {
+  width: 40px;
+  aspect-ratio: 2/3;
+  margin: 0 20px;
 }
 .rl .t {
   flex: 1;
