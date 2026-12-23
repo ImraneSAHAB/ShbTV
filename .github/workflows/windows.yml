@@ -52,6 +52,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" ShbTV-PC.exe captures/*.png --prerelease \
+          # La version existe déjà si elle a été créée depuis la page Releases.
+          gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" --prerelease \
             --title "ShbTV pour Windows ${GITHUB_REF_NAME#pc-v}" \
             --notes "Télécharge ShbTV-PC.exe et double-clique dessus, il n'y a rien à installer."
+          gh release upload "$GITHUB_REF_NAME" ShbTV-PC.exe --clobber

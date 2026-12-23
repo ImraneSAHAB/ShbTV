@@ -59,7 +59,7 @@ Pour la version Windows, avec Node 24 : `cd pc`, `npm ci`, puis `npm start` ou `
 
 ## Sortir une version
 
-Pour Windows, pousse un tag `pc-vX.Y.Z`. Pour Android, pousse un tag `vX.Y.Z`. GitHub Actions teste, signe l'APK et crée la version. L'appli la trouve ensuite avec « Rechercher une mise à jour ».
+Pousse un tag, ou crée une version avec ce tag depuis la page Releases : `pc-vX.Y.Z` pour Windows (coche « pre-release »), `vX.Y.Z` pour Android. GitHub Actions teste, signe l'APK et crée la version. L'appli la trouve ensuite avec « Rechercher une mise à jour ».
 
 Deux secrets sont nécessaires dans Settings > Secrets and variables > Actions :
 
