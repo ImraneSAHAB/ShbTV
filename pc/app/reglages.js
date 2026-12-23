@@ -45,6 +45,7 @@ const Reglages = (() => {
     dispo: () => [`Version ${maj.version} disponible, ${Math.round(maj.taille / 1e6)} Mo`, 'Mettre à jour', 'installer'],
     charge: () => [`Téléchargement de la version ${maj.version}, ${maj.avance} %`, ''],
     finie: () => ['Fichier vérifié, ShbTV se relance dans quelques secondes', ''],
+    paquet: () => ['Fichier vérifié, ouvre-le depuis le dossier qui vient de s\'afficher', ''],
     rate: () => [maj.texte, 'Réessayer', maj.version ? 'installer' : 'chercher'],
   };
   function dessinerMaj() {
@@ -72,8 +73,7 @@ const Reglages = (() => {
   async function installer() {
     passer({ etat: 'charge', avance: 0 });
     try {
-      await window.shbtv.installerMaj();
-      passer({ etat: 'finie' });
+      passer({ etat: (await window.shbtv.installerMaj()) ? 'finie' : 'paquet' });
     } catch {
       passer({ etat: 'rate', texte: "Le téléchargement n'a pas abouti, ta version actuelle n'a pas changé" });
     }

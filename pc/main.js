@@ -64,8 +64,14 @@ function creerFenetre() {
   return f;
 }
 
-/** L'exe est « portable » : il se décompresse à chaque lancement et indique ici où il est rangé. */
-const exeOuvert = process.env.PORTABLE_EXECUTABLE_FILE;
+/**
+ * L'exe et l'AppImage se décompressent à chaque lancement et indiquent ici où ils sont rangés.
+ * Une appli ouverte depuis une autre AppImage reçoit aussi ces variables : on vérifie que c'est bien nous.
+ */
+const { APPDIR, APPIMAGE, PORTABLE_EXECUTABLE_FILE } = process.env;
+const appImage = APPDIR && process.execPath.startsWith(`${APPDIR}/`) ? APPIMAGE : undefined;
+const exeOuvert = PORTABLE_EXECUTABLE_FILE ?? appImage;
+const fichierMaj = process.platform === 'win32' ? 'ShbTV-PC.exe' : appImage ? 'ShbTV.AppImage' : 'ShbTV.deb';
 const exeARemplacer = process.env.SHBTV_REMPLACE;
 const dossierMaj = path.join(app.getPath('userData'), 'maj');
 delete process.env.SHBTV_REMPLACE;
@@ -85,24 +91,28 @@ function repondre() {
   ipcMain.handle('version', () => app.getVersion());
   ipcMain.on('plein-ecran', (e, on) => fenetre(e)?.setFullScreen(on === true));
   ipcMain.on('barre', (e, { fond, encre, hauteur }) => {
-    if (process.platform === 'win32') fenetre(e)?.setTitleBarOverlay({ color: fond, symbolColor: encre, height: hauteur });
+    if (process.platform !== 'darwin') fenetre(e)?.setTitleBarOverlay({ color: fond, symbolColor: encre, height: hauteur });
   });
   ipcMain.handle('maj-chercher', async () => {
-    trouvee = await maj.chercher(fetch, app.getVersion());
+    trouvee = await maj.chercher(fetch, app.getVersion(), fichierMaj);
     return trouvee && { version: trouvee.version, taille: trouvee.taille };
   });
+  /** @return vrai si ShbTV se relance tout seul, faux s'il reste un paquet à ouvrir. */
   ipcMain.handle('maj-installer', async (e) => {
-    if (!trouvee) return;
     let vu = -1;
     const exe = await maj.telecharger(fetch, trouvee, dossierMaj, (part) => {
       const pourcent = Math.floor(part * 100);
       if (pourcent !== vu) e.sender.send('maj-avance', (vu = pourcent));
     });
-    if (!exeOuvert) return shell.showItemInFolder(exe);
+    if (!exeOuvert) {
+      shell.showItemInFolder(exe);
+      return false;
+    }
     app.releaseSingleInstanceLock();
     const env = { ...process.env, SHBTV_REMPLACE: exeARemplacer ?? exeOuvert };
     spawn(exe, [], { detached: true, stdio: 'ignore', env }).unref();
     app.quit();
+    return true;
   });
 }
 

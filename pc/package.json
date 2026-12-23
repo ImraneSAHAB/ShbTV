@@ -3,13 +3,16 @@
   "productName": "ShbTV",
   "version": "0.3.0",
   "private": true,
-  "description": "Lecteur IPTV pour Windows",
+  "description": "Lecteur IPTV pour Windows et Linux",
+  "homepage": "https://github.com/ImraneSAHAB/ShbTV",
   "author": "ImraneSAHAB",
   "main": "main.js",
+  "desktopName": "shbtv.desktop",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/maj.test.js",
-    "exe": "electron-builder --win portable --x64 --publish never"
+    "exe": "electron-builder --win portable --x64 --publish never",
+    "linux": "electron-builder --linux AppImage deb --x64 --publish never"
   },
   "dependencies": {
     "hls.js": "1.7.5",
@@ -47,9 +50,26 @@
     "portable": {
       "artifactName": "ShbTV-PC.exe"
     },
+    "linux": {
+      "icon": "icone.png",
+      "executableName": "shbtv",
+      "category": "AudioVideo;Video;TV",
+      "synopsis": "Lecteur IPTV",
+      "maintainer": "ImraneSAHAB <133876370+ImraneSAHAB@users.noreply.github.com>"
+    },
+    "appImage": {
+      "artifactName": "ShbTV.AppImage"
+    },
+    "deb": {
+      "artifactName": "ShbTV.deb"
+    },
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "electronLanguages": [
       "fr",
       "en-US"
-    ]
+    ],
+    "publish": null
   }
 }

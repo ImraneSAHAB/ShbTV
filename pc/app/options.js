@@ -12,7 +12,7 @@ const Options = (() => {
     window.shbtv?.taille?.(valeurs.taille);
     barre();
   }
-  /** Les boutons de la fenêtre sont dessinés par Windows : on leur donne les couleurs du thème. */
+  /** Les boutons de la fenêtre sont dessinés par le système : on leur donne les couleurs du thème. */
   function barre() {
     const { backgroundColor: fond, color: encre } = getComputedStyle(document.documentElement);
     window.shbtv?.barre?.({ fond, encre, hauteur: Math.round(64 * valeurs.taille) });

@@ -1,0 +1,99 @@
+name: PC
+
+on:
+  push:
+    branches: [main, features-ima]
+    tags: ["v*"]
+    paths: ["pc/**", "exemples/**", ".github/workflows/pc.yml"]
+  pull_request:
+    paths: ["pc/**", "exemples/**", ".github/workflows/pc.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: pc
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pc/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run exe
+      - name: Lancer l'exe et lire des vidéos
+        run: node test/fumee.js dist/ShbTV-PC.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ShbTV-PC
+          path: |
+            pc/dist/ShbTV-PC.exe
+            pc/dist/captures
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: pc/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run linux
+      # Le plein écran a besoin d'un gestionnaire de fenêtres.
+      - run: sudo apt-get update -q && sudo apt-get install -y -q openbox xvfb ./dist/ShbTV.deb
+      - name: Lancer l'AppImage et le paquet installé, et lire des vidéos
+        run: |
+          xvfb-run -s "-screen 0 1920x1080x24" bash -c '
+            openbox &
+            sleep 1
+            node test/fumee.js dist/ShbTV.AppImage && node test/fumee.js /usr/bin/shbtv --court'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ShbTV-Linux
+          path: |
+            pc/dist/ShbTV.AppImage
+            pc/dist/ShbTV.deb
+            pc/dist/captures
+
+  # Un tag vX.Y.Z ajoute ces fichiers à la version, à côté de l'APK.
+  publier:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: fichiers
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # L'appli compare ce numéro à celui de la version : s'ils diffèrent, elle proposerait la même mise à jour sans fin.
+          if [ "$GITHUB_REF_NAME" != "v$(jq -r .version pc/package.json)" ]; then
+            echo "::error::pc/package.json n'a pas le numéro $GITHUB_REF_NAME"
+            exit 1
+          fi
+          # La version existe déjà si elle a été créée depuis la page Releases, ou par le workflow Android.
+          gh release create "$GITHUB_REF_NAME" --title "ShbTV ${GITHUB_REF_NAME#v}" --generate-notes || gh release view "$GITHUB_REF_NAME"
+          gh release upload "$GITHUB_REF_NAME" fichiers/ShbTV-PC.exe fichiers/ShbTV.AppImage fichiers/ShbTV.deb --clobber

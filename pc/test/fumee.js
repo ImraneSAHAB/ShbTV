@@ -1,10 +1,11 @@
 'use strict';
 // Lance l'appli construite, puis vérifie qu'elle s'ouvre, lit un film et un flux HLS, et passe en mode télé.
-// Usage : node test/fumee.js <chemin de l'exe>
+// Usage : node test/fumee.js <appli> [--court] [options pour l'appli]
+// --court s'arrête au premier film : assez pour vérifier qu'un paquet installé s'ouvre et lit une vidéo.
 const assert = require('node:assert/strict');
 const { execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, statSync, writeFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
@@ -14,6 +15,26 @@ const { chromium } = require('playwright-core');
 const PORT = 9333;
 const playlist = readFileSync(path.join(__dirname, '..', '..', 'exemples', 'test.m3u'), 'utf8').split('\n');
 const captures = path.join(__dirname, '..', 'dist', 'captures');
+
+/** Mémoire de tous les processus de ShbTV, en Mo. Sous Linux, une page partagée n'est comptée qu'une fois. */
+function memoire() {
+  if (process.platform === 'win32') {
+    const total = execFileSync('powershell', [
+      '-NoProfile',
+      '-Command',
+      '(Get-Process ShbTV | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB',
+    ]);
+    return parseFloat(String(total).replace(',', '.'));
+  }
+  let ko = 0;
+  for (const pid of readdirSync('/proc')) {
+    try {
+      if (path.basename(readlinkSync(`/proc/${pid}/exe`)) !== 'shbtv') continue;
+      ko += +/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8'))[1];
+    } catch {} // Pas un processus, ou il vient de se fermer.
+  }
+  return ko / 1024;
+}
 
 async function connecter() {
   for (let essai = 0; essai < 60; essai++) {
@@ -29,18 +50,22 @@ async function connecter() {
 async function main() {
   mkdirSync(captures, { recursive: true });
   const profil = mkdtempSync(path.join(os.tmpdir(), 'shbtv-'));
-  const exe = path.resolve(process.argv[2]);
+  const [chemin, ...options] = process.argv.slice(2);
+  const court = options.includes('--court');
+  const exe = path.resolve(chemin);
   // Comme après une mise à jour : l'appli doit prendre la place de cet « ancien » fichier.
   const ancien = path.join(profil, 'ancien ShbTV.exe');
   writeFileSync(ancien, 'ancienne version');
   const depart = Date.now();
-  spawn(exe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`], {
+  spawn(exe, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profil}`, ...options.filter((o) => o !== '--court')], {
     stdio: 'inherit',
     env: { ...process.env, SHBTV_REMPLACE: ancien },
   });
 
   const chrome = await connecter();
   const page = chrome.contexts()[0].pages()[0];
+  // L'appli se ferme avant d'avoir répondu à la demande.
+  const fermer = async () => (await chrome.newBrowserCDPSession()).send('Browser.close').catch(() => {});
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.waitForSelector('#accueil h1');
@@ -74,6 +99,10 @@ async function main() {
   };
 
   assert.ok(await film('Big Buck Bunny'), 'le film MP4 ne démarre pas');
+  if (court) {
+    console.log(`::notice::${exe} s'ouvre et lit un film`);
+    return fermer();
+  }
   assert.ok(await film('Test fichier MKV'), 'le fichier MKV ne démarre pas');
   assert.ok(await chaine('Test Tears of Steel'), 'le flux HLS ne démarre pas');
   await page.screenshot({ path: path.join(captures, 'direct.png') });
@@ -113,12 +142,7 @@ async function main() {
   const avant = await occupe();
   await attendre(8000);
   const charge = (((await occupe()) - avant) / 8) * 100;
-  const memoire = execFileSync('powershell', [
-    '-NoProfile',
-    '-Command',
-    '(Get-Process ShbTV | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB',
-  ]);
-  const poids = `exe ${Math.round(statSync(exe).size / 1e6)} Mo, ouverture ${ouverture} s, mémoire ${Math.round(parseFloat(String(memoire).replace(',', '.')))} Mo, interface ${charge.toFixed(1)} % d'un cœur`;
+  const poids = `fichier ${Math.round(statSync(exe).size / 1e6)} Mo, ouverture ${ouverture} s, mémoire ${Math.round(memoire())} Mo, interface ${charge.toFixed(1)} % d'un cœur`;
   console.log(`::notice::Poids : ${poids}`);
 
   await page.keyboard.press('Escape');
@@ -133,7 +157,7 @@ async function main() {
   await page.waitForFunction(() => /dernière version|disponible|ne répond pas/.test(document.getElementById('zMaj').textContent));
   console.log(`::notice::Mise à jour : ${await page.textContent('#zMaj small')}`);
   await page.screenshot({ path: path.join(captures, 'reglages.png') });
-  assert.equal(statSync(ancien).size, statSync(exe).size, "l'ancien exe n'a pas été remplacé");
+  assert.equal(statSync(ancien).size, statSync(exe).size, "l'ancienne appli n'a pas été remplacée");
 
   // Ces adresses dépendent d'autres sites : on signale seulement celles qui ne répondent plus.
   const bilan = [];
@@ -163,9 +187,8 @@ async function main() {
   await page.waitForFunction(() => /^1 chaîne /.test(document.getElementById('etat').textContent), null, { timeout: 10_000 });
 
   assert.deepEqual(erreurs, []);
-  console.log('::notice::Appli ouverte, films MP4 et MKV, flux HLS, aperçus, mode télé, thèmes et remplacement de l’exe vérifiés');
-  // L'appli se ferme avant d'avoir répondu à la demande.
-  await (await chrome.newBrowserCDPSession()).send('Browser.close').catch(() => {});
+  console.log('::notice::Appli ouverte, films MP4 et MKV, flux HLS, aperçus, mode télé, thèmes et remplacement de l’ancienne version vérifiés');
+  await fermer();
 }
 
 main().then(
