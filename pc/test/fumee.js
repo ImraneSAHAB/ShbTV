@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { mkdirSync, mkdtempSync } = require('node:fs');
+const { mkdirSync, mkdtempSync, readFileSync } = require('node:fs');
 const { createServer } = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
@@ -12,6 +12,7 @@ const { setTimeout: attendre } = require('node:timers/promises');
 const { chromium } = require('playwright-core');
 
 const PORT = 9333;
+const playlist = readFileSync(path.join(__dirname, '..', '..', 'exemples', 'test.m3u'), 'utf8').split('\n');
 const captures = path.join(__dirname, '..', 'dist', 'captures');
 
 async function connecter() {
@@ -70,7 +71,20 @@ async function main() {
   const bilan = [];
   for (const nom of ['Arte', 'TV5 Monde Info', 'Le Figaro TV', 'KTO']) bilan.push([nom, await chaine(nom)]);
   bilan.push(['Tears of Steel', await film('Tears of Steel')]);
-  for (const [nom, ok] of bilan) console.log(`::${ok ? 'notice' : 'warning'}::${nom} ${ok ? 'se lit' : 'ne se lit pas'}`);
+  for (const [nom, ok] of bilan) {
+    const adresse = playlist[playlist.findIndex((l) => l.includes(`,${nom}`)) + 1];
+    const statut = ok
+      ? ''
+      : await page.evaluate(
+          (u) =>
+            fetch(u).then(
+              (r) => `réponse ${r.status}`,
+              (e) => e.message,
+            ),
+          adresse,
+        );
+    console.log(`::${ok ? 'notice' : 'warning'}::${nom} ${ok ? 'se lit' : `ne se lit pas (${statut})`}`);
+  }
 
   // Les serveurs IPTV n'autorisent pas les navigateurs (CORS) : l'appli doit passer quand même, en http simple.
   const serveur = createServer((_, r) => r.end('#EXTM3U\n#EXTINF:-1,Locale\nhttp://127.0.0.1/x.m3u8\n')).listen(0, '127.0.0.1');
@@ -82,7 +96,8 @@ async function main() {
 
   assert.deepEqual(erreurs, []);
   console.log('::notice::Appli ouverte, film MP4, MKV et flux HLS lus');
-  await (await chrome.newBrowserCDPSession()).send('Browser.close');
+  // L'appli se ferme avant d'avoir répondu à la demande.
+  await (await chrome.newBrowserCDPSession()).send('Browser.close').catch(() => {});
 }
 
 main().then(
