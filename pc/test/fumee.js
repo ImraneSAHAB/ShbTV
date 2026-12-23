@@ -90,6 +90,7 @@ async function main() {
   for (const [nom, taille, fond] of images)
     console.log(`::${taille ? 'notice' : 'warning'}::Image de ${nom} : ${taille || 'absente'} ${fond && `sur fond ${fond}`}`);
   await page.click('[data-v=direct]');
+  await page.waitForSelector('#direct:not([hidden])');
 
   // Mode télé : toute la fenêtre, puis une autre chaîne choisie dans la liste avec les flèches.
   const tele = () => page.evaluate(() => [document.body.classList.contains('tele'), innerHeight === screen.height]);
