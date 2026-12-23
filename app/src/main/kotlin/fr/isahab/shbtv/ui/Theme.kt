@@ -30,7 +30,9 @@ data class Palette(
 )
 
 val Encre = Color(0xFF221C2B)
-val Aplats = listOf(Color(0xFFB8E0FC), Color(0xFF8FA8FF), Color(0xFFCADBFF), Color(0xFFD9BFA5))
+val Lavande = Color(0xFFCADBFF)
+val TuileClaire = Color(0xFFF1F5FF)
+val TuileSombre = Color(0xFF1C2044)
 
 private val ciel = Palette(
     fond = Color(0xFFB8E0FC), panneau = Color.White, releve = Color(0xFFE3F1FD), encre = Encre, doux = Color(0xFF4B4A66),

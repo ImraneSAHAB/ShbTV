@@ -1,5 +1,6 @@
 package fr.isahab.shbtv.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -41,11 +43,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
 import fr.isahab.shbtv.Ecran
 import fr.isahab.shbtv.Modele
 import fr.isahab.shbtv.R
 import fr.isahab.shbtv.core.Titre
 import fr.isahab.shbtv.donnees.Reprise
+import android.graphics.Color as AndroidColor
 
 /** Marges de sécurité : beaucoup de télés rognent les bords de l'image. */
 val MargeCote = 48.dp
@@ -126,27 +132,44 @@ fun Cordon(part: Float, modifier: Modifier = Modifier) {
     }
 }
 
-private fun aplat(t: Titre) = Aplats[(t.nom.hashCode() and Int.MAX_VALUE) % Aplats.size]
-
 private fun initiales(nom: String) = nom.split(' ', '-', '_', '|', ':').filter { it.firstOrNull()?.isLetterOrDigit() == true }
     .take(2).joinToString("") { it.take(1) }.uppercase()
 
-/** Affiche ou logo, avec le nom sur un aplat tant que l'image manque. */
+/** Un logo est souvent détouré : blanc, il disparaît sur une tuile claire. On regarde ses couleurs pour choisir la sienne. */
+internal fun tuilePour(logo: Bitmap): Color {
+    val cote = 32
+    var pleins = 0
+    var clairs = 0
+    for (i in 0 until cote * cote) {
+        val c = logo.getPixel(i % cote * logo.width / cote, i / cote * logo.height / cote)
+        if (AndroidColor.alpha(c) < 128) continue
+        pleins++
+        if (AndroidColor.luminance(c) > 0.6f) clairs++
+    }
+    // Image sans transparence : la tuile prend la couleur de son coin.
+    if (pleins > cote * cote * 0.97f) return Color(logo.getPixel(0, 0))
+    return if (clairs > pleins * 0.5f) TuileSombre else TuileClaire
+}
+
+/** Affiche ou logo, avec le nom à sa place tant que l'image manque. */
 @Composable
 fun Affiche(t: Titre, ratio: Float, modifier: Modifier = Modifier, logo: Boolean = false, reprise: Reprise? = null) {
     val p = LocalPalette.current
-    val forme = RoundedCornerShape(12.dp)
+    val contexte = LocalContext.current
+    var tuile by remember(t.logo) { mutableStateOf<Color?>(null) }
     Box(
-        modifier.aspectRatio(ratio).clip(forme).background(aplat(t)).border(3.dp, p.trait, forme),
+        modifier.aspectRatio(ratio).clip(RoundedCornerShape(12.dp)).background(tuile ?: p.releve),
         contentAlignment = Alignment.Center,
     ) {
-        Texte(if (logo) initiales(t.nom) else t.nom, Textes.section, Modifier.padding(12.dp), Encre, lignes = 4, align = TextAlign.Center)
+        if (tuile == null) Texte(if (logo) initiales(t.nom) else t.nom, Textes.section, Modifier.padding(12.dp), lignes = 4, align = TextAlign.Center)
         if (t.logo != null) {
             AsyncImage(
-                model = t.logo,
+                // Une image gardée par la puce graphique ne laisse pas lire ses couleurs.
+                model = remember(t.logo, logo) { ImageRequest.Builder(contexte).data(t.logo).allowHardware(!logo).build() },
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize().padding(3.dp).clip(RoundedCornerShape(9.dp)),
+                modifier = Modifier.fillMaxSize(if (logo) 0.76f else 1f),
                 contentScale = if (logo) ContentScale.Fit else ContentScale.Crop,
+                onSuccess = { tuile = if (logo) tuilePour(it.result.image.toBitmap()) else p.releve },
             )
         }
         if (reprise != null) {

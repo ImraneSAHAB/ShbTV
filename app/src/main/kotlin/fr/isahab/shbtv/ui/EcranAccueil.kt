@@ -1,7 +1,6 @@
 package fr.isahab.shbtv.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -96,11 +94,10 @@ private fun Une(m: Modele, c: ContenuAccueil) {
                 Texte(moment(), Textes.titre)
                 Texte("${compte.directs} chaînes et ${compte.films} films", Textes.corps, couleur = p.doux)
             }
-            Perso(Modifier.padding(end = 40.dp).size(172.dp, 118.dp).align(Alignment.Bottom).offset(y = 3.dp))
+            Perso(Modifier.padding(end = 40.dp).size(172.dp, 118.dp).align(Alignment.Bottom))
         }
-        val forme = RoundedCornerShape(20.dp)
         Row(
-            Modifier.fillMaxWidth().clip(forme).background(p.panneau).border(3.dp, p.trait, forme).padding(20.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.panneau).padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp),
         ) {

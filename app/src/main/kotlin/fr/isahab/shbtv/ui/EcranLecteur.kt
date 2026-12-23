@@ -249,11 +249,11 @@ fun EcranLecteur(m: Modele, ecran: Ecran.Lecteur) {
                             direct -> "En direct, ${entree.titre.categorie}"
                             else -> entree.titre.categorie
                         }
-                        Texte(etat, Textes.corps, couleur = Aplats[2])
+                        Texte(etat, Textes.corps, couleur = Lavande)
                     }
                     Texte(
                         if (erreur != null) "OK pour réessayer" else if (direct) "Haut et bas pour zapper" else "Gauche et droite pour avancer",
-                        Textes.petit, Modifier.widthIn(max = 240.dp), Aplats[2],
+                        Textes.petit, Modifier.widthIn(max = 240.dp), Lavande,
                     )
                 }
                 if (!direct && duree > 0) {
