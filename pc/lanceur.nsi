@@ -10,6 +10,7 @@ CRCCheck off
 SilentInstall silent
 RequestExecutionLevel user
 ManifestDPIAware true
+Icon "${MUI_ICON}"
 
 !define VERSIONS "$LOCALAPPDATA\ShbTV\appli"
 !define APPLI "${APP_EXECUTABLE_FILENAME}"

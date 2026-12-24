@@ -2,7 +2,7 @@
 // Vérifie que ShbTV-PC.exe ne se décompresse qu'une fois, et ne garde que sa version. Windows seulement.
 // Usage : node test/lanceur.js dist/ShbTV-PC.exe
 const assert = require('node:assert/strict');
-const { execFile, spawn } = require('node:child_process');
+const { execFile, execFileSync, spawn } = require('node:child_process');
 const { once } = require('node:events');
 const { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } = require('node:fs');
 const os = require('node:os');
@@ -19,6 +19,13 @@ function fausseVersion(nom) {
   mkdirSync(path.join(dossier, 'resources'), { recursive: true });
   writeFileSync(path.join(dossier, 'resources', 'app.asar'), nom);
   return dossier;
+}
+
+/** L'image que l'Explorateur affiche pour ce fichier. */
+function icone(fichier) {
+  const lire = `Add-Type -A System.Drawing; $s = New-Object IO.MemoryStream
+    [Drawing.Icon]::ExtractAssociatedIcon('${fichier}').ToBitmap().Save($s, 'Png'); [Convert]::ToBase64String($s.ToArray())`;
+  return execFileSync('powershell', ['-NoProfile', '-Command', lire], { encoding: 'utf8' }).trim();
 }
 
 async function main() {
@@ -58,6 +65,8 @@ async function main() {
   const [actuelle] = restent.filter((v) => !v.startsWith('0.0.'));
   assert.deepEqual(restent.sort(), ['0.0.2-ouverte', actuelle], 'seules cette version et celle encore ouverte doivent rester');
   assert.ok(existsSync(path.join(ouverte, 'resources', 'app.asar')), 'une version encore ouverte a perdu des fichiers');
+
+  assert.equal(icone(exe), icone(path.join(versions, actuelle, 'ShbTV.exe')), "l'exe n'a pas le logo de ShbTV");
 
   occupee.kill();
   await once(occupee, 'exit');
