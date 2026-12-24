@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -33,10 +34,12 @@ fun EcranReglages(m: Modele) {
     val p = LocalPalette.current
     val f = LocalFormat.current
     val cible = remember { FocusRequester() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = f.interieur, end = f.interieur, top = 16.dp, bottom = f.bas), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val liste = rememberLazyListState()
+    val remontee = rememberRemontee(liste)
+    LazyColumn(Modifier.fillMaxSize().then(remontee.page), liste, contentPadding = PaddingValues(start = f.interieur, end = f.interieur, top = 16.dp, bottom = f.bas), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Texte("Réglages", f.titre) }
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(remontee.premier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Texte("Thème", Textes.section)
                 for (rangee in Theme.entries.chunked(if (f.etroit) 2 else 6)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

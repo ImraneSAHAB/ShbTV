@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,8 +63,10 @@ fun EcranAccueil(m: Modele) {
         }
     }
     val c = contenu ?: return
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = f.bas), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Une(m, c) }
+    val liste = rememberLazyListState()
+    val remontee = rememberRemontee(liste)
+    LazyColumn(Modifier.fillMaxSize().then(remontee.page), liste, contentPadding = PaddingValues(bottom = f.bas), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        item { Une(m, c, remontee.premier) }
         rangee("Reprendre", c.reprises) { (e, r) -> CarteFilm(e.titre, { m.ouvrir(Ecran.Fiche(e)) }, Modifier.width(132.dp), r) }
         rangee("Chaînes favorites", c.chaines) { e -> CarteChaine(e.titre, { m.ouvrir(Ecran.Lecteur(e)) }, Modifier.width(184.dp)) }
         rangee("Films favoris", c.filmsFavoris) { e -> CarteFilm(e.titre, { m.ouvrir(Ecran.Fiche(e)) }, Modifier.width(132.dp)) }
@@ -84,7 +87,7 @@ private fun <T> LazyListScope.rangee(titre: String, elements: List<T>, carte: @C
 
 /** Le perso est accoudé au-dessus de la carte principale. */
 @Composable
-private fun Une(m: Modele, c: ContenuAccueil) {
+private fun Une(m: Modele, c: ContenuAccueil, modifier: Modifier) {
     val p = LocalPalette.current
     val f = LocalFormat.current
     val compte = m.compte ?: return
@@ -92,7 +95,7 @@ private fun Une(m: Modele, c: ContenuAccueil) {
     val e = c.une ?: c.films.firstOrNull() ?: return
     val direct = e.titre.genre == Genre.DIRECT
     val regarder = { m.ouvrir(if (direct) Ecran.Lecteur(e) else Ecran.Fiche(e)) }
-    Column(Modifier.padding(horizontal = f.interieur)) {
+    Column(modifier.padding(horizontal = f.interieur)) {
         Row(Modifier.fillMaxWidth().height(116.dp)) {
             Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Texte(moment(), f.titre, lignes = 2)

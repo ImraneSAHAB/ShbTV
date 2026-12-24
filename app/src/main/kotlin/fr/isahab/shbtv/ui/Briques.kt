@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -43,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -313,6 +315,30 @@ fun Vide(titre: String, texte: String, bouton: String, onClick: () -> Unit) {
         Texte(texte, Textes.corps, couleur = p.doux, lignes = 4)
         Bouton(bouton, onClick, Modifier.padding(top = 12.dp).viser(cible), principal = true)
     }
+}
+
+/**
+ * À la télécommande, une page ne remonte que jusqu'au bouton choisi, et son titre reste coupé par les onglets.
+ * Elle revient donc tout en haut quand le focus est sur le premier bloc ou qu'il quitte la page.
+ */
+class Remontee {
+    private var dansPage by mutableStateOf(true)
+    private var dansPremier by mutableStateOf(false)
+    val enHaut get() = dansPremier || !dansPage
+    val page = Modifier.onFocusChanged { dansPage = it.hasFocus }
+    val premier = Modifier.onFocusChanged { dansPremier = it.hasFocus }
+}
+
+@Composable
+fun rememberRemontee(liste: LazyListState): Remontee {
+    val r = remember { Remontee() }
+    if (!LocalFormat.current.tactile) LaunchedEffect(r.enHaut) {
+        if (!r.enHaut) return@LaunchedEffect
+        // Une image plus tard : le défilement du bouton choisi est lancé, celui-ci le remplace.
+        withFrameNanos {}
+        liste.animateScrollToItem(0)
+    }
+    return r
 }
 
 /** Donne le focus à cet élément à l'arrivée sur l'écran. */

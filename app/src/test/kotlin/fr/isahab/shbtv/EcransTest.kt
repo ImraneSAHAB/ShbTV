@@ -97,6 +97,24 @@ class EcransTest : BancEcrans() {
     }
 
     @Test
+    fun `l'accueil se remet en haut quand on remonte`() {
+        lancer()
+        attendre("Regarder")
+        val titre = { regle.onNodeWithText("10 chaînes et 200 films").fetchSemanticsNode().positionInRoot.y }
+        val depart = titre()
+        touche(Key.DirectionDown)
+        assertTrue("la page doit descendre", titre() < depart)
+        touche(Key.DirectionUp)
+        photo("accueil-remonte")
+        assertEquals(depart, titre(), 1f)
+        // Même chose en passant des films aux onglets sans s'arrêter en route.
+        touche(Key.DirectionDown)
+        touche(Key.DirectionUp)
+        touche(Key.DirectionUp)
+        assertEquals(depart, titre(), 1f)
+    }
+
+    @Test
     fun `direct, favori depuis le panneau`() {
         val m = lancer()
         m.onglet(Ecran.Direct)

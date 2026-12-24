@@ -66,6 +66,34 @@ def toucher(motif, secondes=30):
     taper((x1 + x2) // 2, (y1 + y2) // 2)
 
 
+def couleurs():
+    """Nombre de teintes à l'écran : quelques dizaines pour l'interface seule, des centaines avec les affiches."""
+    image = subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=60).stdout[16:]
+    return len({(image[i] >> 4, image[i + 1] >> 4, image[i + 2] >> 4) for i in range(0, len(image) - 3, 4 * 7)})
+
+
+def essayer_tele():
+    """Même appli sur un écran de télé, avec les flèches de la télécommande."""
+    adb("shell", "am", "force-stop", PAQUET)
+    adb("shell", "wm", "size", "1920x1080")
+    adb("shell", "wm", "density", "320")
+    time.sleep(5)
+    adb("shell", "am", "start", "-W", "-n", f"{PAQUET}/.MainActivity")
+    attendre("chaînes et")
+
+    def fleche(sens, fois):
+        for _ in range(fois):
+            adb("shell", "input", "keyevent", f"KEYCODE_DPAD_{sens}")
+            time.sleep(0.7)
+        time.sleep(1)
+        return next((p[1] for n, p in elements().items() if "chaînes et" in n), -1)
+
+    haut = fleche("UP", 3)
+    bas = fleche("DOWN", 3)
+    assert bas < haut, "la page d'accueil ne descend pas"
+    assert fleche("UP", 3) == haut, "le titre de l'accueil reste coupé quand on remonte"
+
+
 def reculer():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(2)
@@ -116,6 +144,11 @@ def essayer(apk):
     reculer()
 
     toucher("^Films$")
+    attendre("Big Buck Bunny")
+    fin = time.time() + 20
+    while (teintes := couleurs()) < 200 and time.time() < fin:
+        time.sleep(2)
+    print(f"::{'notice::Affiches chargées' if teintes >= 200 else 'warning::Affiches absentes'} ({teintes} teintes)")
     toucher("Big Buck Bunny")
     toucher("^Regarder$")
     # ShbTV retient la position à partir de 20 secondes : c'est la preuve que le film avance.
@@ -124,6 +157,7 @@ def essayer(apk):
     reculer()
     reprise, _ = attendre("Reprendre à")
     verifier_sens(False, "l'écran reste couché après le film")
+    essayer_tele()
     plantages = adb("logcat", "-d", "-b", "crash")
     assert PAQUET not in plantages, plantages[-1500:]
     return reprise
@@ -132,7 +166,7 @@ def essayer(apk):
 if __name__ == "__main__":
     try:
         reprise = essayer(sys.argv[1])
-        print(f"::notice::Téléphone Android {adb('shell', 'getprop', 'ro.build.version.release').strip()} : onglets, playlist de test, chaîne, plein écran et film vérifiés ({reprise})")
+        print(f"::notice::Téléphone Android {adb('shell', 'getprop', 'ro.build.version.release').strip()} : onglets, playlist de test, chaîne, plein écran, film ({reprise}) et accueil à la télécommande vérifiés")
     except Exception as e:
         plantage = adb("logcat", "-d", "-b", "crash")[-1500:]
         print("::error::" + f"{type(e).__name__} : {e}\n{plantage}".replace("%", "%25").replace("\n", "%0A"))
