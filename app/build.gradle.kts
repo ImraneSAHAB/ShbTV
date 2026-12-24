@@ -5,7 +5,7 @@ plugins {
 
 // Clé de signature : fournie par l'environnement (CI ou poste local), jamais dans le dépôt.
 val cheminCle: String? = System.getenv("SHBTV_CLE")
-val numero = (System.getenv("SHBTV_VERSION") ?: "0.3.0").removePrefix("v")
+val numero = (System.getenv("SHBTV_VERSION") ?: "0.3.1").removePrefix("v")
 
 android {
     namespace = "fr.isahab.shbtv"
