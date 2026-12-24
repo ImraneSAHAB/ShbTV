@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
@@ -63,6 +64,18 @@ class EcransTest : BancEcrans() {
         regle.onNode(hasSetTextAction()).assertIsFocused().performTextInput("ex.test/liste.m3u")
         touche(Key.DirectionDown)
         regle.onNode(hasText("Charger")).assertIsFocused()
+        // Les identifiants se remplissent aussi à la télécommande, de haut en bas.
+        touche(Key.DirectionUp)
+        touche(Key.DirectionUp)
+        regle.onNode(hasText("Identifiants")).assertIsFocused()
+        touche(Key.DirectionCenter)
+        photo("playlist-identifiants")
+        for (champ in listOf("Serveur", "Identifiant", "Mot de passe")) {
+            touche(Key.DirectionDown)
+            regle.onNodeWithContentDescription(champ).assertIsFocused()
+        }
+        touche(Key.DirectionDown)
+        regle.onNode(hasText("Taper tes identifiants")).assertIsFocused()
     }
 
     @Test

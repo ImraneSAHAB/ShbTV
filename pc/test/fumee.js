@@ -166,12 +166,24 @@ async function main() {
   }
 
   // Les serveurs IPTV n'autorisent pas les navigateurs (CORS) : l'appli doit passer quand même, en http simple.
-  const serveur = createServer((_, r) => r.end('#EXTM3U\n#EXTINF:-1,Locale\nhttp://127.0.0.1/x.m3u8\n')).listen(0, '127.0.0.1');
+  const demandes = [];
+  const serveur = createServer((q, r) => {
+    demandes.push(q.url);
+    r.end('#EXTM3U\n#EXTINF:-1,Locale\nhttp://127.0.0.1/x.m3u8\n');
+  }).listen(0, '127.0.0.1');
   await once(serveur, 'listening');
   await page.click('#ouvre');
   await page.fill('#url', `http://127.0.0.1:${serveur.address().port}/get.php?username=a&password=b`);
   await page.click('#fu button');
   await page.waitForFunction(() => /^1 chaîne /.test(document.getElementById('etat').textContent), null, { timeout: 10_000 });
+  await page.click('.seg:has([value="fi"]) label:last-child');
+  await page.fill('#srv', `127.0.0.1:${serveur.address().port}/`);
+  await page.fill('#ident', 'léa');
+  await page.fill('#mdp', 'a&b');
+  await page.screenshot({ path: path.join(captures, 'identifiants.png') });
+  await page.click('#fi button');
+  await page.waitForFunction(() => /^1 chaîne /.test(document.getElementById('etat').textContent), null, { timeout: 10_000 });
+  assert.deepEqual(demandes, ['/get.php?username=a&password=b', '/get.php?username=l%C3%A9a&password=a%26b&type=m3u_plus&output=ts']);
 
   assert.equal(await page.evaluate(() => typeof gc), 'function', 'le nettoyage de la mémoire est absent');
 

@@ -36,6 +36,14 @@ class RecepteurTelephoneTest {
     }
 
     @Test
+    fun `recoit des identifiants`() {
+        assertEquals(400, envoyer("$page/identifiants", "ex.test:8080\nlea\n"))
+        assertEquals(null, adresse)
+        assertEquals(200, envoyer("$page/identifiants", "ex.test:8080\nlea\na&b"))
+        assertEquals("http://ex.test:8080/get.php?username=lea&password=a%26b&type=m3u_plus&output=ts", adresse)
+    }
+
+    @Test
     fun `refuse sans le bon code`() {
         assertEquals(404, envoyer(page.substringBeforeLast('/') + "/", "http://ex.test"))
         assertEquals(400, envoyer("$page/adresse", "file%3A%2F%2F%2Fetc"))

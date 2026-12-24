@@ -1,6 +1,7 @@
 package fr.isahab.shbtv
 
 import android.content.pm.ActivityInfo
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +14,11 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,7 +33,11 @@ import org.robolectric.annotation.Config
 
 /** Parcourt l'appli au doigt, sur un téléphone tenu droit puis couché. */
 @Config(qualifiers = "w360dp-h780dp-port-notnight-xxhdpi")
-class EcransTelephoneTest : BancEcrans() {
+class EcransTelephoneTest : BancEcrans(
+    // Le lecteur vidéo veut revenir sur le fil principal après chaque lecture de la base. La règle v2 s'en charge,
+    // mais elle force le mode tactile : la télé garde donc l'ancienne.
+    createAndroidComposeRule<ComponentActivity>(),
+) {
     init {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
     }
@@ -73,6 +80,14 @@ class EcransTelephoneTest : BancEcrans() {
         photo("tel-playlist")
         toucher("Charger")
         regle.onNode(hasSetTextAction()).assertIsFocused()
+        toucher("Identifiants")
+        photo("tel-identifiants")
+        regle.onNodeWithContentDescription("Serveur").performTextInput("127.0.0.1:1")
+        toucher("Charger")
+        regle.onNodeWithContentDescription("Identifiant").assertIsFocused().performTextInput("lea")
+        regle.onNodeWithContentDescription("Mot de passe").performTextInput("secret")
+        toucher("Charger")
+        attendre("Le serveur est injoignable ou l'adresse est fausse")
         toucher("Essayer avec la playlist de test")
         regle.waitUntil(5_000) { m.compte?.directs == 5 && m.compte?.films == 3 }
     }

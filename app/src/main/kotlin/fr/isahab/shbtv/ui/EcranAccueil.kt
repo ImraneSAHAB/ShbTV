@@ -46,7 +46,7 @@ fun EcranAccueil(m: Modele) {
     val f = LocalFormat.current
     val compte = m.compte ?: return
     if (compte.vide) {
-        Vide("Ajoute ta playlist", "${if (f.tactile) "Colle son adresse ou choisis un fichier .m3u" else "Envoie-la depuis ton téléphone ou tape son adresse"}. ShbTV range tout seul les chaînes et les films.", "Ajouter ma playlist") { m.onglet(Ecran.Playlist) }
+        Vide("Ajoute ta playlist", "${if (f.tactile) "Colle son adresse, tape tes identifiants ou choisis un fichier .m3u" else "Envoie-la depuis ton téléphone, ou tape son adresse ou tes identifiants"}. ShbTV range tout seul les chaînes et les films.", "Ajouter ma playlist") { m.onglet(Ecran.Playlist) }
         return
     }
     val contenu by produceState<ContenuAccueil?>(null, m.tour) {

@@ -26,13 +26,12 @@ Toutes les versions sont sur [la page Releases](https://github.com/ImraneSAHAB/S
 
 Clique sur « + Playlist », puis colle l'adresse de ta playlist ou dépose ton fichier `.m3u`. Sur la télé, l'onglet Playlist affiche une adresse à ouvrir sur ton téléphone, pour ne rien taper à la télécommande.
 
-Si on t'a donné un serveur, un identifiant et un mot de passe, l'adresse s'écrit comme ça :
+Deux façons de la charger, au choix :
 
-```
-http://SERVEUR:PORT/get.php?username=IDENTIFIANT&password=MOTDEPASSE&type=m3u_plus&output=ts
-```
+- **Adresse** : colle le lien M3U que ton abonnement t'a donné.
+- **Identifiants** : remplis les trois cases, serveur, identifiant et mot de passe.
 
-Ta playlist reste sur ton appareil. Ne partage pas cette adresse, elle contient ton mot de passe.
+Ta playlist reste sur ton appareil. Ne partage pas son adresse, elle contient ton mot de passe.
 
 Pas d'abonnement ? L'appli PC s'ouvre avec une playlist de test : quelques chaînes gratuites et des films libres de droits. Sur la télé et le téléphone, va dans Playlist et choisis « Essayer avec la playlist de test ».
 

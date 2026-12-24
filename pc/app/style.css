@@ -1840,6 +1840,20 @@ form input[type='url'] {
 form .btn {
   height: 44px;
 }
+.par {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+#fi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#srv,
+#fi .btn {
+  grid-column: 1 / -1;
+}
 #fD input[type='text'] {
   margin: 8px 0 16px;
 }

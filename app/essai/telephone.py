@@ -84,6 +84,8 @@ def essayer(apk):
     toucher("^Réglages$")
     attendre("Rechercher une mise à jour")
     toucher("^Playlist$")
+    toucher("^Identifiants$")
+    attendre("Mot de passe")
     toucher("Essayer avec la playlist de test")
     attendre("titres chargés", 60)
 

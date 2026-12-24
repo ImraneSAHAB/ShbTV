@@ -1133,17 +1133,41 @@ for (const t of ['dragover', 'dragleave', 'drop'])
     $('depot').classList.toggle('on', t == 'dragover');
     if (t == 'drop') fichiers(e.dataTransfer.files);
   });
-$('fu').onsubmit = async (e) => {
-  e.preventDefault();
+async function telecharge(u) {
   etat('Chargement');
   try {
-    const r = await fetch($('url').value.trim());
+    const r = await fetch(u);
     if (!r.ok) throw 0;
     await avale(await r.blob());
   } catch {
-    etat('Adresse injoignable. Vérifie-la, ou télécharge le fichier M3U et dépose-le ici', 1);
+    etat('Serveur injoignable. Vérifie ce que tu as tapé, ou télécharge le fichier M3U et dépose-le ici', 1);
   }
+}
+/** Même règle que core/Abonnement.kt : l'adresse de la playlist à partir de ce que donne l'abonnement. */
+function adresseAbonnement(serveur, identifiant, mdp) {
+  const m = /^(https?:\/\/)?([^\s/?#]+)([^\s?#]*)(\?\S*)?$/i.exec(serveur.trim());
+  if (!m || m[2].endsWith(':') || !identifiant.trim() || !mdp.trim()) return null;
+  // Certains collent l'adresse entière, avec get.php ou player_api.php au bout.
+  const dossier = m[3].replace(/\/[^/]*\.php$/i, '').replace(/\/+$/, '');
+  const [i, p] = [identifiant, mdp].map((v) => encodeURIComponent(v.trim()));
+  return `${(m[1] || 'http://').toLowerCase()}${m[2]}${dossier}/get.php?username=${i}&password=${p}&type=m3u_plus&output=ts`;
+}
+$('fu').onsubmit = (e) => {
+  e.preventDefault();
+  telecharge($('url').value.trim());
 };
+$('fi').onsubmit = (e) => {
+  e.preventDefault();
+  const u = adresseAbonnement($('srv').value, $('ident').value, $('mdp').value);
+  if (u) return telecharge(u);
+  etat("Ce serveur n'est pas une adresse. Il ressemble à http://exemple.com:8080", 1);
+  $('srv').focus();
+};
+for (const r of document.getElementsByName('par'))
+  r.onchange = () => {
+    for (const f of ['fu', 'fi']) $(f).hidden = f != r.value;
+    $(r.value).querySelector('input').focus();
+  };
 const playlistTest = async () => new Blob([await window.shbtv.playlistTest()]);
 $('essai').onclick = async () => avale(await playlistTest());
 $('ouvre').onclick = () => {

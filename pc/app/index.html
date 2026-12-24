@@ -172,11 +172,25 @@
         ><input type="file" id="fic" accept=".m3u,.m3u8,.xml,.txt" multiple /><b>Choisir ou déposer des fichiers</b
         ><span>.m3u, .m3u8 ou .xml</span></label
       >
-      <label for="url">Ou l'adresse de ta playlist</label>
+      <div class="par">
+        <b>Ou par internet</b>
+        <div class="seg" role="radiogroup" aria-label="Ce que ton abonnement t'a donné">
+          <label><input type="radio" name="par" value="fu" checked /><span>Adresse</span></label
+          ><label><input type="radio" name="par" value="fi" /><span>Identifiants</span></label>
+        </div>
+      </div>
       <form id="fu">
-        <input id="url" type="url" inputmode="url" placeholder="https://" autocomplete="off" required /><button class="btn p">
+        <input id="url" type="url" inputmode="url" placeholder="https://" aria-label="Adresse de ta playlist" autocomplete="off" required /><button
+          class="btn p"
+        >
           Charger
         </button>
+      </form>
+      <form id="fi" hidden>
+        <input id="srv" type="text" placeholder="Serveur" aria-label="Serveur" autocomplete="off" spellcheck="false" required />
+        <input id="ident" type="text" placeholder="Identifiant" aria-label="Identifiant" autocomplete="off" spellcheck="false" required />
+        <input id="mdp" type="text" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="off" spellcheck="false" required />
+        <button class="btn p">Charger</button>
       </form>
       <p id="etat" role="status"></p>
       <button class="btn s" id="essai">Charger la playlist de test</button>

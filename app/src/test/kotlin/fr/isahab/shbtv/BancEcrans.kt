@@ -5,9 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import fr.isahab.shbtv.core.Genre
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -16,10 +18,9 @@ import java.io.File
 
 /** Ouvre l'appli avec une playlist inventée et garde une image de chaque écran dans build/captures. */
 @RunWith(RobolectricTestRunner::class)
-abstract class BancEcrans {
-    @get:Rule
-    val regle = createAndroidComposeRule<ComponentActivity>()
-
+abstract class BancEcrans(
+    @get:Rule val regle: AndroidComposeTestRule<ActivityScenarioRule<ComponentActivity>, ComponentActivity> = createAndroidComposeRule<ComponentActivity>(),
+) {
     protected fun lancer(playlist: Boolean = true): Modele {
         val m = Modele(ApplicationProvider.getApplicationContext())
         if (playlist) {

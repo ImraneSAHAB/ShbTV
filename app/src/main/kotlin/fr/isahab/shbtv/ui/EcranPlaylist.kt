@@ -37,11 +37,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import fr.isahab.shbtv.EtatImport
 import fr.isahab.shbtv.Modele
+import fr.isahab.shbtv.core.Abonnement
 import fr.isahab.shbtv.donnees.RecepteurTelephone
 import java.text.NumberFormat
 import java.util.Locale
@@ -59,14 +63,19 @@ fun EcranPlaylist(m: Modele) {
         adresseTelephone = runCatching { r.demarrer() }.getOrNull()
         onDispose { r.arreter() }
     }
+    var parIdentifiants by remember { mutableStateOf(false) }
     var saisie by remember { mutableStateOf("") }
-    var champActif by remember { mutableStateOf(false) }
+    var serveur by remember { mutableStateOf("") }
+    var identifiant by remember { mutableStateOf("") }
+    var motDePasse by remember { mutableStateOf("") }
     val cible = remember { FocusRequester() }
-    val champ = remember { FocusRequester() }
-    val focus = LocalFocusManager.current
+    val champs = remember { List(3) { FocusRequester() } }
+    val remplis = if (parIdentifiants) listOf(serveur, identifiant, motDePasse) else listOf(saisie)
     val valider: () -> Unit = {
-        val adresse = saisie.trim()
-        if (adresse.isEmpty()) champ.requestFocus()
+        val manque = remplis.indexOfFirst { it.isBlank() }
+        val adresse = if (parIdentifiants) Abonnement.adresse(serveur, identifiant, motDePasse) else saisie.trim()
+        // Tout est rempli mais pas d'adresse : c'est le serveur qui est mal écrit.
+        if (manque >= 0 || adresse == null) champs[maxOf(manque, 0)].requestFocus()
         else m.importerAdresse(if ("://" in adresse) adresse else "http://$adresse")
     }
 
@@ -89,37 +98,26 @@ fun EcranPlaylist(m: Modele) {
                 }
             }
             Column(bloc, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Texte(if (f.tactile) "Adresse de la playlist" else "Avec la télécommande", Textes.section)
-                val forme = RoundedCornerShape(10.dp)
-                BasicTextField(
-                    value = saisie,
-                    onValueChange = { saisie = it },
-                    modifier = Modifier.fillMaxWidth().focusRequester(champ).onFocusChanged { champActif = it.isFocused }
-                        // Sans ça, le champ garde haut et bas pour lui et la télécommande reste coincée dedans.
-                        .onPreviewKeyEvent {
-                            val sens = when (it.key) {
-                                Key.DirectionUp -> FocusDirection.Up
-                                Key.DirectionDown -> FocusDirection.Down
-                                else -> return@onPreviewKeyEvent false
-                            }
-                            it.type != KeyEventType.KeyDown || focus.moveFocus(sens)
-                        },
-                    textStyle = Textes.corps.copy(color = p.encre),
-                    singleLine = true,
-                    cursorBrush = SolidColor(p.roi),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { valider() }),
-                    decorationBox = { texte ->
-                        Box(Modifier.border(if (champActif) 3.dp else 1.dp, if (champActif) p.roi else p.doux, forme).padding(12.dp)) {
-                            if (saisie.isEmpty()) Texte("http://", Textes.corps, couleur = p.doux)
-                            texte()
-                        }
-                    },
-                )
+                if (!f.tactile) Texte("Avec la télécommande", Textes.section)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Pastille("Adresse", !parIdentifiants, { parIdentifiants = false })
+                    Pastille("Identifiants", parIdentifiants, { parIdentifiants = true })
+                }
+                if (parIdentifiants) {
+                    Champ(serveur, { serveur = it }, "Serveur", champs[0], valider, KeyboardType.Uri, suivant = true)
+                    Champ(identifiant, { identifiant = it }, "Identifiant", champs[1], valider, KeyboardType.Ascii, suivant = true)
+                    Champ(motDePasse, { motDePasse = it }, "Mot de passe", champs[2], valider, KeyboardType.Password)
+                } else {
+                    Champ(saisie, { saisie = it }, "http://", champs[0], valider, KeyboardType.Uri)
+                }
                 // Le focus arrive ici et pas dans le champ, sinon le clavier de la télé cacherait l'adresse pour le téléphone.
                 Bouton(
-                    if (saisie.isBlank() && !f.tactile) "Taper une adresse" else "Charger", valider,
-                    Modifier.viser(cible).then(if (f.tactile) Modifier.fillMaxWidth() else Modifier), principal = true,
+                    when {
+                        f.tactile || remplis.any { it.isNotBlank() } -> "Charger"
+                        parIdentifiants -> "Taper tes identifiants"
+                        else -> "Taper une adresse"
+                    },
+                    valider, Modifier.viser(cible).then(if (f.tactile) Modifier.fillMaxWidth() else Modifier), principal = true,
                 )
                 if (f.tactile) Bouton("Choisir un fichier .m3u", { choixFichier.launch("*/*") }, Modifier.fillMaxWidth())
             }
@@ -140,4 +138,48 @@ fun EcranPlaylist(m: Modele) {
         if (f.etroit) suite()
         else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { suite() }
     }
+}
+
+@Composable
+private fun Champ(
+    valeur: String,
+    surValeur: (String) -> Unit,
+    indice: String,
+    focus: FocusRequester,
+    valider: () -> Unit,
+    clavier: KeyboardType,
+    suivant: Boolean = false,
+) {
+    val p = LocalPalette.current
+    val gestion = LocalFocusManager.current
+    var actif by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = valeur,
+        onValueChange = surValeur,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { actif = it.isFocused }
+            .semantics { contentDescription = indice }
+            // Sans ça, le champ garde haut et bas pour lui et la télécommande reste coincée dedans.
+            .onPreviewKeyEvent {
+                val sens = when (it.key) {
+                    Key.DirectionUp -> FocusDirection.Up
+                    Key.DirectionDown -> FocusDirection.Down
+                    else -> return@onPreviewKeyEvent false
+                }
+                it.type != KeyEventType.KeyDown || gestion.moveFocus(sens)
+            },
+        textStyle = Textes.corps.copy(color = p.encre),
+        singleLine = true,
+        cursorBrush = SolidColor(p.roi),
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false,
+            keyboardType = clavier, imeAction = if (suivant) ImeAction.Next else ImeAction.Go,
+        ),
+        keyboardActions = KeyboardActions(onGo = { valider() }),
+        decorationBox = { texte ->
+            Box(Modifier.border(if (actif) 3.dp else 1.dp, if (actif) p.roi else p.doux, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                if (valeur.isEmpty()) Texte(indice, Textes.corps, couleur = p.doux)
+                texte()
+            }
+        },
+    )
 }
