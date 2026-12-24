@@ -50,8 +50,8 @@ Function preparer
   Banner::destroy
 FunctionEnd
 
-# Efface les autres versions. Windows refuse de renommer un dossier dont l'appli est ouverte :
-# celle-là reste entière et partira au prochain lancement.
+# Efface les autres versions. Windows refuse d'ouvrir en écriture l'exe d'une appli qui tourne :
+# cette version-là reste entière et partira au prochain lancement.
 Function nettoyer
   RMDir /r "${VERSIONS}\vieux"
   FindFirst $0 $1 "${VERSIONS}\*"
@@ -59,8 +59,14 @@ Function nettoyer
     ${If} $1 != "."
     ${AndIf} $1 != ".."
     ${AndIf} "${VERSIONS}\$1" != $INSTDIR
-      Rename "${VERSIONS}\$1" "${VERSIONS}\vieux"
-      RMDir /r "${VERSIONS}\vieux"
+      ClearErrors
+      FileOpen $2 "${VERSIONS}\$1\${APPLI}" a
+      ${IfNot} ${Errors}
+        FileClose $2
+        # Renommé d'abord : un effacement interrompu ne laisse pas une version à moitié vide sous son nom.
+        Rename "${VERSIONS}\$1" "${VERSIONS}\vieux"
+        RMDir /r "${VERSIONS}\vieux"
+      ${EndIf}
     ${EndIf}
     FindNext $0 $1
   ${Loop}

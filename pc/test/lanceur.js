@@ -42,8 +42,8 @@ async function main() {
 
   fausseVersion('0.0.1-fermee');
   const ouverte = fausseVersion('0.0.2-ouverte');
-  copyFileSync(process.execPath, path.join(ouverte, 'node.exe'));
-  const occupee = spawn(path.join(ouverte, 'node.exe'), ['-e', 'setInterval(() => {}, 1000)']);
+  copyFileSync(process.execPath, path.join(ouverte, 'ShbTV.exe'));
+  const occupee = spawn(path.join(ouverte, 'ShbTV.exe'), ['-e', 'setInterval(() => {}, 1000)']);
   await once(occupee, 'spawn');
 
   // Pendant la préparation, une petite fenêtre dit que ShbTV arrive.
