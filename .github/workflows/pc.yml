@@ -69,6 +69,39 @@ jobs:
             pc/dist/ShbTV.deb
             pc/dist/captures
 
+  # Un seul zip avec les fichiers de toutes les plateformes, à télécharger depuis la page du run.
+  reunir:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: recus
+          merge-multiple: true
+      - id: zip
+        run: |
+          version=$(jq -r .version pc/package.json)
+          mkdir fichiers
+          mv recus/ShbTV-PC.exe recus/ShbTV.AppImage recus/ShbTV.deb fichiers/
+          if [ -f "app/signe/ShbTV-$version.apk" ]; then
+            cp "app/signe/ShbTV-$version.apk" fichiers/ShbTV.apk
+          fi
+          ls -l fichiers
+          echo "::notice::$(cd fichiers && stat -c '%n %s' * | paste -sd ' ')"
+          echo "nom=ShbTV-$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.zip.outputs.nom }}
+          path: fichiers
+          # Ces fichiers sont déjà compressés.
+          compression-level: 0
+          if-no-files-found: error
+
   # Un tag vX.Y.Z ajoute ces fichiers à la version, à côté de l'APK.
   publier:
     if: startsWith(github.ref, 'refs/tags/v')
