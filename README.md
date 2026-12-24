@@ -118,7 +118,7 @@ Les tests d'écran parcourent l'appli avec les touches de la télécommande et r
 
 Les applis déjà installées la trouvent ensuite dans Réglages, avec « Rechercher une mise à jour ».
 
-Pour signer l'APK, GitHub Actions a besoin de deux secrets dans Settings > Secrets and variables > Actions : `SHBTV_CLE_BASE64`, le fichier de clé encodé en base64, et `SHBTV_CLE_MDP`, son mot de passe. Sans eux, joins toi-même `ShbTV.apk` à la version avant de la publier.
+L'APK doit toujours être signé avec la même clé. Dépose-le déjà signé dans `app/signe`, sous le nom `ShbTV-X.Y.Z.apk`, ou laisse GitHub Actions le signer avec deux secrets dans Settings > Secrets and variables > Actions : `SHBTV_CLE_BASE64`, le fichier de clé encodé en base64, et `SHBTV_CLE_MDP`, son mot de passe.
 
 Garde une copie de la clé : sans elle, les télés déjà équipées refuseront les mises à jour.
 

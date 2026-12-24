@@ -56,6 +56,12 @@ jobs:
           SHBTV_CLE_MDP: ${{ secrets.SHBTV_CLE_MDP }}
           SHBTV_VERSION: ${{ github.ref_name }}
         run: |
+          # Un APK signé d'avance évite de confier la clé à GitHub.
+          signe="app/signe/ShbTV-${GITHUB_REF_NAME#v}.apk"
+          if [ -f "$signe" ]; then
+            cp "$signe" ShbTV.apk
+            exit 0
+          fi
           # Sans la bonne clé, les télés refuseraient la mise à jour : mieux vaut s'arrêter ici.
           if [ -z "$CLE_BASE64" ] || [ -z "$SHBTV_CLE_MDP" ]; then
             echo "::error::Il manque le secret SHBTV_CLE_BASE64 ou SHBTV_CLE_MDP"

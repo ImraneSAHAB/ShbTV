@@ -5,6 +5,7 @@ local.properties
 *.iml
 .kotlin/
 *.apk
+!app/signe/*.apk
 *.m3u
 !exemples/*.m3u
 *.m3u8
