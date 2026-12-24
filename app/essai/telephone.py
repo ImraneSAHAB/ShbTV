@@ -38,8 +38,11 @@ def elements():
     return vus
 
 
-def couche():
-    return ecran().get("rotation") in ("1", "3")
+def verifier_sens(couche, reproche, secondes=15):
+    """Attend que l'écran soit couché, ou droit."""
+    fin = time.time() + secondes
+    while (ecran().get("rotation") in ("1", "3")) != couche:
+        assert time.time() < fin, f"{reproche}. À l'écran : {list(elements())}"
 
 
 def attendre(motif, secondes=30):
@@ -91,7 +94,7 @@ def essayer(apk):
     while (vus := elements()) and "Connexion" in vus:
         assert time.time() < fin, "la chaîne reste en connexion"
     assert "Réessayer" not in vus, f"la chaîne ne se lit pas : {list(vus)}"
-    assert not couche(), "une chaîne doit s'ouvrir droite, au-dessus de sa liste"
+    verifier_sens(False, "une chaîne doit s'ouvrir droite, au-dessus de sa liste")
     # Les commandes s'effacent en 4 secondes, moins qu'il n'en faut pour lire l'écran. En pause, elles restent.
     milieu = vus["Test Tears of Steel"][1] - largeur // 3
     for _ in range(3):
@@ -100,10 +103,13 @@ def essayer(apk):
         if "Lire" in elements():
             break
     toucher("^Plein écran$", 10)
-    time.sleep(3)
-    assert couche(), "le plein écran ne tourne pas l'image"
+    verifier_sens(True, "le plein écran ne tourne pas l'image")
+    # Android explique une seule fois comment sortir du plein écran, et ce message prend le premier retour.
+    for nom, (x1, y1, x2, y2) in elements().items():
+        if nom in ("Got it", "OK"):
+            taper((x1 + x2) // 2, (y1 + y2) // 2)
     reculer()
-    assert not couche(), "retour ne quitte pas le plein écran"
+    verifier_sens(False, "retour ne quitte pas le plein écran")
     attendre("À l'écran")
     reculer()
 
@@ -112,10 +118,10 @@ def essayer(apk):
     toucher("^Regarder$")
     # ShbTV retient la position à partir de 20 secondes : c'est la preuve que le film avance.
     time.sleep(50)
-    assert couche(), "un film doit se regarder en largeur"
+    verifier_sens(True, "un film doit se regarder en largeur")
     reculer()
     reprise, _ = attendre("Reprendre à")
-    assert not couche(), "l'écran reste couché après le film"
+    verifier_sens(False, "l'écran reste couché après le film")
     plantages = adb("logcat", "-d", "-b", "crash")
     assert PAQUET not in plantages, plantages[-1500:]
     return reprise
