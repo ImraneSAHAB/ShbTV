@@ -46,9 +46,6 @@ import fr.isahab.shbtv.donnees.RecepteurTelephone
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Quelques chaînes gratuites et des films libres de droits, pour essayer ShbTV sans abonnement. */
-private const val PLAYLIST_TEST = "https://raw.githubusercontent.com/ImraneSAHAB/ShbTV/features-ima/exemples/test.m3u"
-
 private fun nombre(n: Int) = NumberFormat.getIntegerInstance(Locale.FRANCE).format(n)
 
 @Composable
@@ -138,7 +135,7 @@ fun EcranPlaylist(m: Modele) {
         val suite = @Composable {
             Texte(texte, Textes.corps, couleur = couleur, lignes = 2)
             if (m.aUneAdresse) Bouton("Actualiser la playlist", m::actualiser)
-            else if (vide) Bouton("Essayer avec la playlist de test", { m.importerAdresse(PLAYLIST_TEST) })
+            else if (vide) Bouton("Essayer avec la playlist de test", m::importerTest)
         }
         if (f.etroit) suite()
         else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { suite() }

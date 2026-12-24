@@ -73,6 +73,8 @@ class EcransTelephoneTest : BancEcrans() {
         photo("tel-playlist")
         toucher("Charger")
         regle.onNode(hasSetTextAction()).assertIsFocused()
+        toucher("Essayer avec la playlist de test")
+        regle.waitUntil(5_000) { m.compte?.directs == 5 && m.compte?.films == 3 }
     }
 
     @Test

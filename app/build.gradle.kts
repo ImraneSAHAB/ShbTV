@@ -40,6 +40,9 @@ android {
         }
     }
 
+    // La playlist de test, la même que sur PC.
+    sourceSets["main"].assets.directories.add("../exemples")
+
     buildFeatures {
         compose = true
         buildConfig = true

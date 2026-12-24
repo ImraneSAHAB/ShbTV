@@ -121,6 +121,9 @@ class Modele(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().contentResolver.openInputStream(uri)?.use { importateur.depuisFlux(it, progres) } ?: 0
     }
 
+    /** Quelques chaînes gratuites et des films libres de droits, livrés avec l'appli, pour essayer sans abonnement. */
+    fun importerTest() = importer { progres -> getApplication<Application>().assets.open("test.m3u").use { importateur.depuisFlux(it, progres) } }
+
     private fun importer(echec: String = SERVEUR_MUET, travail: (progres: (Int) -> Unit) -> Int) {
         if (import is EtatImport.EnCours) return
         import = EtatImport.EnCours(0)

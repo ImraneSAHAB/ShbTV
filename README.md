@@ -34,11 +34,7 @@ http://SERVEUR:PORT/get.php?username=IDENTIFIANT&password=MOTDEPASSE&type=m3u_pl
 
 Ta playlist reste sur ton appareil. Ne partage pas cette adresse, elle contient ton mot de passe.
 
-Pas d'abonnement ? L'appli PC s'ouvre avec une playlist de test : quelques chaînes gratuites et des films libres de droits. Sur la télé, charge cette adresse :
-
-```
-https://raw.githubusercontent.com/ImraneSAHAB/ShbTV/features-ima/exemples/test.m3u
-```
+Pas d'abonnement ? L'appli PC s'ouvre avec une playlist de test : quelques chaînes gratuites et des films libres de droits. Sur la télé et le téléphone, va dans Playlist et choisis « Essayer avec la playlist de test ».
 
 ## Ce que tu peux faire
 
