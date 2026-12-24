@@ -16,6 +16,7 @@ ShbTV ne fournit aucune chaîne ni aucun film : tu ajoutes ta propre playlist M3
 | Android TV, Google TV, Fire TV | [ShbTV.apk](https://github.com/ImraneSAHAB/ShbTV/releases/latest/download/ShbTV.apk) | Copie-le avec une clé USB ou une appli comme Downloader, et autorise les sources inconnues |
 
 - **Windows** peut afficher un avertissement, car l'exe n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
+- **Windows** : le premier lancement de chaque version prend quelques secondes, les suivants sont directs. ShbTV se range dans `%LOCALAPPDATA%\ShbTV` ; pour le retirer du PC, efface ce dossier et l'exe.
 - **Linux et Windows** : il faut un PC 64 bits Intel ou AMD.
 - **Télé** : il faut Android 7 ou plus récent. Les Samsung, les LG et les Fire TV sous Vega OS ne lisent pas les APK.
 

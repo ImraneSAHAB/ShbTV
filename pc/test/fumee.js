@@ -10,7 +10,7 @@ const { createServer } = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: attendre } = require('node:timers/promises');
-const { chromium } = require('playwright-core');
+const connecter = require('./connecter.js');
 
 const PORT = 9333;
 const playlist = readFileSync(path.join(__dirname, '..', '..', 'exemples', 'test.m3u'), 'utf8').split('\n');
@@ -36,17 +36,6 @@ function memoire() {
   return ko / 1024;
 }
 
-async function connecter() {
-  for (let essai = 0; essai < 60; essai++) {
-    try {
-      return await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
-    } catch {
-      await attendre(1000);
-    }
-  }
-  throw new Error("L'appli ne s'est pas ouverte en une minute");
-}
-
 async function main() {
   mkdirSync(captures, { recursive: true });
   const profil = mkdtempSync(path.join(os.tmpdir(), 'shbtv-'));
@@ -62,13 +51,11 @@ async function main() {
     env: { ...process.env, SHBTV_REMPLACE: ancien },
   });
 
-  const chrome = await connecter();
-  const page = chrome.contexts()[0].pages()[0];
+  const { chrome, page } = await connecter(PORT);
   // L'appli se ferme avant d'avoir répondu à la demande.
   const fermer = async () => (await chrome.newBrowserCDPSession()).send('Browser.close').catch(() => {});
   const erreurs = [];
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.waitForSelector('#accueil h1');
   const ouverture = ((Date.now() - depart) / 1000).toFixed(1);
   assert.match(await page.textContent('#accueil .titre p'), /5 chaînes et 3 films/);
   assert.ok(await page.evaluate(() => navigator.windowControlsOverlay.visible), "les boutons de la fenêtre ne sont pas dans l'en-tête");

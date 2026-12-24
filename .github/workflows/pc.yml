@@ -29,6 +29,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run exe
+      - name: Vérifier le premier lancement et le suivant
+        run: node test/lanceur.js dist/ShbTV-PC.exe
       - name: Lancer l'exe et lire des vidéos
         run: node test/fumee.js dist/ShbTV-PC.exe
       - uses: actions/upload-artifact@v7

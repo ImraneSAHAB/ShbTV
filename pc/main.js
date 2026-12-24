@@ -57,6 +57,15 @@ function creerFenetre() {
       spellcheck: false,
     },
   });
+  // Épinglé à la barre des tâches, ShbTV doit rouvrir l'exe, pas le dossier de cette version, effacé à la suivante.
+  if (process.platform === 'win32' && exeRange) {
+    f.setAppDetails({
+      appId: 'fr.isahab.shbtv',
+      appIconPath: exeRange,
+      relaunchCommand: `"${exeRange}"`,
+      relaunchDisplayName: 'ShbTV',
+    });
+  }
   f.once('ready-to-show', () => f.show());
   f.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   f.webContents.on('will-navigate', (e) => e.preventDefault());
@@ -73,7 +82,7 @@ function creerFenetre() {
 }
 
 /**
- * L'exe et l'AppImage se décompressent à chaque lancement et indiquent ici où ils sont rangés.
+ * L'appli tourne dans un dossier à part : lanceur.nsi et l'AppImage indiquent ici où est le fichier ouvert.
  * Une appli ouverte depuis une autre AppImage reçoit aussi ces variables : on vérifie que c'est bien nous.
  */
 const { APPDIR, APPIMAGE, PORTABLE_EXECUTABLE_FILE } = process.env;
@@ -81,6 +90,7 @@ const appImage = APPDIR && process.execPath.startsWith(`${APPDIR}/`) ? APPIMAGE 
 const exeOuvert = PORTABLE_EXECUTABLE_FILE ?? appImage;
 const fichierMaj = process.platform === 'win32' ? 'ShbTV-PC.exe' : appImage ? 'ShbTV.AppImage' : 'ShbTV.deb';
 const exeARemplacer = process.env.SHBTV_REMPLACE;
+const exeRange = exeARemplacer ?? exeOuvert;
 const dossierMaj = path.join(app.getPath('userData'), 'maj');
 delete process.env.SHBTV_REMPLACE;
 
@@ -117,7 +127,7 @@ function repondre() {
       return false;
     }
     app.releaseSingleInstanceLock();
-    const env = { ...process.env, SHBTV_REMPLACE: exeARemplacer ?? exeOuvert };
+    const env = { ...process.env, SHBTV_REMPLACE: exeRange };
     spawn(exe, [], { detached: true, stdio: 'ignore', env }).unref();
     app.quit();
     return true;
