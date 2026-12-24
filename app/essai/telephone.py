@@ -92,10 +92,13 @@ def essayer(apk):
         assert time.time() < fin, "la chaîne reste en connexion"
     assert "Réessayer" not in vus, f"la chaîne ne se lit pas : {list(vus)}"
     assert not couche(), "une chaîne doit s'ouvrir droite, au-dessus de sa liste"
+    # Les commandes s'effacent en 4 secondes, moins qu'il n'en faut pour lire l'écran. En pause, elles restent.
+    milieu = vus["Test Tears of Steel"][1] - largeur // 3
     for _ in range(3):
-        if "Plein écran" in elements():
+        taper(largeur // 2, milieu)
+        taper(largeur // 2, milieu)
+        if "Lire" in elements():
             break
-        taper(largeur // 2, hauteur // 8)
     toucher("^Plein écran$", 10)
     time.sleep(3)
     assert couche(), "le plein écran ne tourne pas l'image"
