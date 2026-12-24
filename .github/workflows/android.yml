@@ -34,10 +34,16 @@ jobs:
         run: |
           sudo chmod 666 /dev/kvm
           export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools"
-          yes | sdkmanager --install emulator platform-tools "system-images;android-35;google_apis;x86_64" > /dev/null
+          # avdmanager et l'émulateur ne rangent pas les téléphones au même endroit par défaut.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          yes | sdkmanager --install emulator platform-tools "system-images;android-35;google_apis;x86_64" > /dev/null || true
           echo no | avdmanager create avd -n tel -k "system-images;android-35;google_apis;x86_64" -d pixel_6
           nohup emulator -avd tel -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulateur.log 2>&1 &
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          if ! timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'; then
+            echo "::error::Le téléphone ne démarre pas : $(tail -n 15 emulateur.log | tr '\n' '|')"
+            exit 1
+          fi
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
