@@ -56,7 +56,7 @@ val LocalPalette = staticCompositionLocalOf { ciel }
 
 @Composable
 fun ThemeShbTv(theme: Theme, contenu: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPalette provides palette(theme, isSystemInDarkTheme()), content = contenu)
+    CompositionLocalProvider(LocalPalette provides palette(theme, isSystemInDarkTheme()), LocalFormat provides formatActuel(), content = contenu)
 }
 
 private val Gabarito = FontFamily(Font(R.font.gabarito_500, FontWeight.Medium), Font(R.font.gabarito_600, FontWeight.SemiBold))

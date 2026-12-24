@@ -1,5 +1,7 @@
 package fr.isahab.shbtv.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,16 +11,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
@@ -41,14 +46,18 @@ import fr.isahab.shbtv.donnees.RecepteurTelephone
 import java.text.NumberFormat
 import java.util.Locale
 
+/** Quelques chaînes gratuites et des films libres de droits, pour essayer ShbTV sans abonnement. */
+private const val PLAYLIST_TEST = "https://raw.githubusercontent.com/ImraneSAHAB/ShbTV/features-ima/exemples/test.m3u"
+
 private fun nombre(n: Int) = NumberFormat.getIntegerInstance(Locale.FRANCE).format(n)
 
 @Composable
 fun EcranPlaylist(m: Modele) {
     val p = LocalPalette.current
+    val f = LocalFormat.current
     var adresseTelephone by remember { mutableStateOf<String?>(null) }
-    // La page pour le téléphone s'arrête dès qu'on quitte cet écran.
-    DisposableEffect(Unit) {
+    // La page pour le téléphone s'arrête dès qu'on quitte cet écran. Déjà sur le téléphone, elle ne sert à rien.
+    if (!f.tactile) DisposableEffect(Unit) {
         val r = RecepteurTelephone(m::importerAdresse, m::importerFichier)
         adresseTelephone = runCatching { r.demarrer() }.getOrNull()
         onDispose { r.arreter() }
@@ -64,11 +73,16 @@ fun EcranPlaylist(m: Modele) {
         else m.importerAdresse(if ("://" in adresse) adresse else "http://$adresse")
     }
 
-    Column(Modifier.fillMaxSize().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Texte("Ta playlist", Textes.titre)
+    val choixFichier = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(m::importerDocument) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = f.interieur, end = f.interieur, top = 16.dp, bottom = f.bas),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Texte("Ta playlist", f.titre)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val bloc = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.panneau).padding(24.dp)
-            Column(bloc, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val bloc = Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(p.panneau).padding(if (f.etroit) 20.dp else 24.dp)
+            if (!f.tactile) Column(bloc, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Texte("Depuis ton téléphone", Textes.section)
                 if (adresseTelephone != null) {
                     Texte("Connecte-le au même Wi-Fi que la télé et ouvre cette adresse :", Textes.corps, couleur = p.doux, lignes = 2)
@@ -78,7 +92,7 @@ fun EcranPlaylist(m: Modele) {
                 }
             }
             Column(bloc, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Texte("Avec la télécommande", Textes.section)
+                Texte(if (f.tactile) "Adresse de la playlist" else "Avec la télécommande", Textes.section)
                 val forme = RoundedCornerShape(10.dp)
                 BasicTextField(
                     value = saisie,
@@ -106,19 +120,27 @@ fun EcranPlaylist(m: Modele) {
                     },
                 )
                 // Le focus arrive ici et pas dans le champ, sinon le clavier de la télé cacherait l'adresse pour le téléphone.
-                Bouton(if (saisie.isBlank()) "Taper une adresse" else "Charger", valider, Modifier.viser(cible), principal = true)
+                Bouton(
+                    if (saisie.isBlank() && !f.tactile) "Taper une adresse" else "Charger", valider,
+                    Modifier.viser(cible).then(if (f.tactile) Modifier.fillMaxWidth() else Modifier), principal = true,
+                )
+                if (f.tactile) Bouton("Choisir un fichier .m3u", { choixFichier.launch("*/*") }, Modifier.fillMaxWidth())
             }
         }
         val compte = m.compte
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            if (m.aUneAdresse) Bouton("Actualiser la playlist", m::actualiser)
-            val (texte, couleur) = when (val i = m.import) {
-                is EtatImport.EnCours -> "${nombre(i.lus)} titres lus" to p.encre
-                is EtatImport.Fini -> "${nombre(i.lus)} titres chargés" to p.encre
-                is EtatImport.Rate -> i.raison to p.direct
-                EtatImport.Repos -> (if (compte == null || compte.vide) "Aucune playlist pour l'instant" else "${nombre(compte.directs)} chaînes, ${nombre(compte.films)} films et ${nombre(compte.episodes)} épisodes") to p.doux
-            }
-            Texte(texte, Textes.corps, couleur = couleur)
+        val vide = compte == null || compte.vide
+        val (texte, couleur) = when (val i = m.import) {
+            is EtatImport.EnCours -> "${nombre(i.lus)} titres lus" to p.encre
+            is EtatImport.Fini -> "${nombre(i.lus)} titres chargés" to p.encre
+            is EtatImport.Rate -> i.raison to p.direct
+            EtatImport.Repos -> (if (vide) "Aucune playlist pour l'instant" else "${nombre(compte.directs)} chaînes, ${nombre(compte.films)} films et ${nombre(compte.episodes)} épisodes") to p.doux
         }
+        val suite = @Composable {
+            Texte(texte, Textes.corps, couleur = couleur, lignes = 2)
+            if (m.aUneAdresse) Bouton("Actualiser la playlist", m::actualiser)
+            else if (vide) Bouton("Essayer avec la playlist de test", { m.importerAdresse(PLAYLIST_TEST) })
+        }
+        if (f.etroit) suite()
+        else Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { suite() }
     }
 }

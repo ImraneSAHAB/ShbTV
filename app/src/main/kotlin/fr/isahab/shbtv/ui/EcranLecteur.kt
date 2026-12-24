@@ -2,16 +2,20 @@ package fr.isahab.shbtv.ui
 
 import android.content.Context
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -22,6 +26,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,11 +37,13 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -72,6 +79,9 @@ private fun creerLecteur(contexte: Context): ExoPlayer {
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .build(),
         )
+        // Un appel ou un casque débranché met en pause.
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+        .setHandleAudioBecomingNoisy(true)
         .build()
 }
 
@@ -92,6 +102,13 @@ fun EcranLecteur(m: Modele, ecran: Ecran.Lecteur) {
     var bandeau by remember { mutableIntStateOf(1) }
     var visible by remember { mutableStateOf(true) }
     val cible = remember { FocusRequester() }
+    val f = LocalFormat.current
+    val telephone = f.tactile && LocalConfiguration.current.smallestScreenWidthDp < 600
+    // Un film se regarde en largeur. Une chaîne reste au-dessus de sa liste jusqu'à ce qu'on l'agrandisse.
+    var sens by rememberSaveable { mutableStateOf(if (telephone && !direct) Sens.LARGE else Sens.LIBRE) }
+    val avecListe = f.tactile && f.etroit && direct
+    if (f.tactile) CadreLecture(sens, pleinEcran = !avecListe)
+    BackHandler(telephone && direct && !avecListe) { sens = Sens.DROIT }
 
     fun montrer() {
         bandeau++
@@ -142,7 +159,7 @@ fun EcranLecteur(m: Modele, ecran: Ecran.Lecteur) {
                     PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
                     PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
                     PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
-                    -> "Cette télé ne sait pas décoder ce format"
+                    -> "Cet appareil ne sait pas décoder ce format"
                     PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Le serveur refuse ce flux"
                     else -> "Le flux ne répond pas"
                 }
@@ -204,7 +221,13 @@ fun EcranLecteur(m: Modele, ecran: Ecran.Lecteur) {
         montrer()
     }
 
-    Box(
+    val etat = erreur ?: when {
+        pause -> "En pause"
+        attente -> "Connexion"
+        direct -> "En direct, ${entree.titre.categorie}"
+        else -> entree.titre.categorie
+    }
+    Column(
         Modifier.fillMaxSize().background(Color.Black)
             .onKeyEvent { ev ->
                 if (ev.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -221,48 +244,64 @@ fun EcranLecteur(m: Modele, ecran: Ecran.Lecteur) {
             .viser(cible)
             .focusable(),
     ) {
-        AndroidView(
-            factory = {
-                PlayerView(it).apply {
-                    useController = false
-                    isFocusable = false
-                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                }
-            },
-            update = { it.player = lecteur },
-            onRelease = { it.player = null },
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (visible || attente) {
-            val forme = RoundedCornerShape(16.dp)
-            Column(
-                Modifier.align(Alignment.BottomCenter).padding(horizontal = MargeCote, vertical = MargeHaut).fillMaxWidth()
-                    .background(Encre, forme).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Texte(entree.titre.nom, Textes.section, couleur = Color.White)
-                        val etat = erreur ?: when {
-                            pause -> "En pause"
-                            attente -> "Connexion"
-                            direct -> "En direct, ${entree.titre.categorie}"
-                            else -> entree.titre.categorie
-                        }
-                        Texte(etat, Textes.corps, couleur = Lavande)
+        Box(if (avecListe) Modifier.statusBarsPadding().fillMaxWidth().aspectRatio(16f / 9f) else Modifier.fillMaxSize()) {
+            AndroidView(
+                factory = {
+                    PlayerView(it).apply {
+                        useController = false
+                        isFocusable = false
+                        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                     }
-                    Texte(
-                        if (erreur != null) "OK pour réessayer" else if (direct) "Haut et bas pour zapper" else "Gauche et droite pour avancer",
-                        Textes.petit, Modifier.widthIn(max = 240.dp), Lavande,
-                    )
-                }
-                if (!direct && duree > 0) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Texte(horloge(position), Textes.fort, couleur = Color.White)
-                        Cordon(position.toFloat() / duree, Modifier.weight(1f))
-                        Texte(horloge(duree), Textes.fort, couleur = Color.White)
-                    }
-                }
+                },
+                update = { it.player = lecteur },
+                onRelease = { it.player = null },
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (f.tactile) {
+                CommandesTactiles(
+                    Lecture(if (avecListe) "" else entree.titre.nom, etat, direct, pause, erreur != null, position, duree),
+                    visibles = visible || attente,
+                    pleinEcran = !avecListe,
+                    toucher = { if (visible) visible = false else montrer() },
+                    retour = { if (telephone && direct && !avecListe) sens = Sens.DROIT else m.retour() },
+                    basculer = ::basculer,
+                    decaler = { if (direct) zapper(it) else sauter(it * PAS) },
+                    aller = { lecteur?.seekTo(it); position = it; montrer() },
+                    garder = ::montrer,
+                    agrandir = if (telephone) ({ sens = if (avecListe) Sens.LARGE else Sens.DROIT }) else null,
+                )
+            } else if (visible || attente) {
+                Bandeau(entree, etat, erreur != null, position, duree)
+            }
+        }
+        if (avecListe) PageChaine(m, entree) { entree = it }
+    }
+}
+
+/** À la télécommande, les touches suffisent : le bandeau dit seulement où on en est. */
+@Composable
+private fun BoxScope.Bandeau(entree: Entree, etat: String, enErreur: Boolean, position: Long, duree: Long) {
+    val direct = entree.titre.genre == Genre.DIRECT
+    Column(
+        Modifier.align(Alignment.BottomCenter).padding(horizontal = MargeCote, vertical = MargeHaut).fillMaxWidth()
+            .background(Encre, RoundedCornerShape(16.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Texte(entree.titre.nom, Textes.section, couleur = Color.White)
+                Texte(etat, Textes.corps, couleur = Lavande)
+            }
+            Texte(
+                if (enErreur) "OK pour réessayer" else if (direct) "Haut et bas pour zapper" else "Gauche et droite pour avancer",
+                Textes.petit, Modifier.widthIn(max = 240.dp), Lavande,
+            )
+        }
+        if (!direct && duree > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Texte(horloge(position), Textes.fort, couleur = Color.White)
+                Cordon(position.toFloat() / duree, Modifier.weight(1f))
+                Texte(horloge(duree), Textes.fort, couleur = Color.White)
             }
         }
     }

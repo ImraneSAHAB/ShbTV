@@ -43,9 +43,10 @@ private class ContenuAccueil(
 
 @Composable
 fun EcranAccueil(m: Modele) {
+    val f = LocalFormat.current
     val compte = m.compte ?: return
     if (compte.vide) {
-        Vide("Ajoute ta playlist", "Envoie-la depuis ton téléphone ou tape son adresse. ShbTV range tout seul les chaînes et les films.", "Ajouter ma playlist") { m.onglet(Ecran.Playlist) }
+        Vide("Ajoute ta playlist", "${if (f.tactile) "Colle son adresse ou choisis un fichier .m3u" else "Envoie-la depuis ton téléphone ou tape son adresse"}. ShbTV range tout seul les chaînes et les films.", "Ajouter ma playlist") { m.onglet(Ecran.Playlist) }
         return
     }
     val contenu by produceState<ContenuAccueil?>(null, m.tour) {
@@ -61,7 +62,7 @@ fun EcranAccueil(m: Modele) {
         }
     }
     val c = contenu ?: return
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = MargeHaut), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = f.bas), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { Une(m, c) }
         rangee("Reprendre", c.reprises) { (e, r) -> CarteFilm(e.titre, { m.ouvrir(Ecran.Fiche(e)) }, Modifier.width(132.dp), r) }
         rangee("Chaînes favorites", c.chaines) { e -> CarteChaine(e.titre, { m.ouvrir(Ecran.Lecteur(e)) }, Modifier.width(184.dp)) }
@@ -74,8 +75,9 @@ private fun <T> LazyListScope.rangee(titre: String, elements: List<T>, carte: @C
     if (elements.isEmpty()) return
     item {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Texte(titre, Textes.section)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(elements) { carte(it) } }
+            val bord = LocalFormat.current.interieur
+            Texte(titre, Textes.section, Modifier.padding(horizontal = bord))
+            LazyRow(contentPadding = PaddingValues(horizontal = bord), horizontalArrangement = Arrangement.spacedBy(10.dp)) { items(elements) { carte(it) } }
         }
     }
 }
@@ -84,31 +86,45 @@ private fun <T> LazyListScope.rangee(titre: String, elements: List<T>, carte: @C
 @Composable
 private fun Une(m: Modele, c: ContenuAccueil) {
     val p = LocalPalette.current
+    val f = LocalFormat.current
     val compte = m.compte ?: return
     val cible = remember { FocusRequester() }
     val e = c.une ?: c.films.firstOrNull() ?: return
     val direct = e.titre.genre == Genre.DIRECT
-    Column {
+    val regarder = { m.ouvrir(if (direct) Ecran.Lecteur(e) else Ecran.Fiche(e)) }
+    Column(Modifier.padding(horizontal = f.interieur)) {
         Row(Modifier.fillMaxWidth().height(116.dp)) {
             Column(Modifier.weight(1f).align(Alignment.CenterVertically), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Texte(moment(), Textes.titre)
+                Texte(moment(), f.titre, lignes = 2)
                 Texte("${compte.directs} chaînes et ${compte.films} films", Textes.corps, couleur = p.doux)
             }
-            Perso(Modifier.padding(end = 40.dp).size(172.dp, 118.dp).align(Alignment.Bottom))
+            Perso(Modifier.padding(end = if (f.etroit) 8.dp else 40.dp).size(if (f.etroit) 136.dp else 172.dp, if (f.etroit) 94.dp else 118.dp).align(Alignment.Bottom))
         }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.panneau).padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            Affiche(e.titre, 16f / 9f, Modifier.width(224.dp), logo = direct)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Texte(if (direct) "En direct" else "Film", Textes.fort, couleur = if (direct) p.direct else p.doux)
-                Texte(e.titre.nom, Textes.titre, lignes = 2)
-                Texte(e.titre.categorie, Textes.corps, couleur = p.doux)
+        val carte = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(p.panneau)
+        if (f.etroit) {
+            Column(carte.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Affiche(e.titre, 16f / 9f, Modifier.fillMaxWidth(), logo = direct)
+                Resume(e, Modifier.padding(horizontal = 4.dp))
+                Bouton("Regarder", regarder, Modifier.fillMaxWidth(), principal = true)
             }
-            Bouton("Regarder", { m.ouvrir(if (direct) Ecran.Lecteur(e) else Ecran.Fiche(e)) }, Modifier.viser(cible), principal = true)
+        } else {
+            Row(carte.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Affiche(e.titre, 16f / 9f, Modifier.width(224.dp), logo = direct)
+                Resume(e, Modifier.weight(1f))
+                Bouton("Regarder", regarder, Modifier.viser(cible), principal = true)
+            }
         }
+    }
+}
+
+@Composable
+private fun Resume(e: Entree, modifier: Modifier) {
+    val p = LocalPalette.current
+    val direct = e.titre.genre == Genre.DIRECT
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Texte(if (direct) "En direct" else "Film", Textes.fort, couleur = if (direct) p.direct else p.doux)
+        Texte(e.titre.nom, LocalFormat.current.titre, lignes = 2)
+        Texte(e.titre.categorie, Textes.corps, couleur = p.doux)
     }
 }
 

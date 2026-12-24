@@ -14,6 +14,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +38,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun EcranFilms(m: Modele) {
+    val f = LocalFormat.current
     val compte = m.compte ?: return
     if (compte.films == 0) {
         Vide("Pas de film", "Ta playlist ne contient aucun film pour l'instant.", "Ouvrir Playlist") { m.onglet(Ecran.Playlist) }
@@ -53,17 +56,15 @@ fun EcranFilms(m: Modele) {
     val portee = rememberCoroutineScope()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        LazyRow(Modifier.fillMaxWidth().padding(top = 8.dp).focusGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(categories) { c -> Pastille(if (c == TOUTES) "Tous" else c, c == categorie, {
-                categorie = c
-                dernier = 0
-                portee.launch { grille.scrollToItem(0) }
-            }) }
+        Categories(categories, categorie, "Tous") { c ->
+            categorie = c
+            dernier = 0
+            portee.launch { grille.scrollToItem(0) }
         }
         val films = pages ?: return
         LazyVerticalGrid(
-            GridCells.Fixed(6), Modifier.fillMaxSize().focusGroup(), grille,
-            contentPadding = PaddingValues(bottom = MargeHaut),
+            GridCells.Adaptive(if (f.etroit) 100.dp else 130.dp), Modifier.fillMaxSize().focusGroup(), grille,
+            contentPadding = PaddingValues(start = f.interieur, end = f.interieur, bottom = f.bas),
             horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(films.total) { i ->
@@ -81,22 +82,37 @@ fun EcranFilms(m: Modele) {
 @Composable
 fun EcranFiche(m: Modele, e: Entree) {
     val p = LocalPalette.current
+    val f = LocalFormat.current
     val cible = remember { FocusRequester() }
     val etat by produceState<Pair<Boolean, Reprise?>?>(null, e, m.tour) {
         value = m.io { m.base.estFavori(e.titre.cle) to m.base.reprise(e.titre.cle) }
     }
     val (favori, reprise) = etat ?: return
-    Row(Modifier.fillMaxSize().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Affiche(e.titre, 2f / 3f, Modifier.width(240.dp), reprise = reprise)
-        Column(Modifier.weight(1f).align(Alignment.Top).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Texte(e.titre.nom, Textes.titre, lignes = 3)
-            Texte(listOfNotNull(e.titre.annee?.toString(), e.titre.categorie).joinToString(", "), Textes.corps, couleur = p.doux)
-            if (reprise != null) Texte("Encore ${duree(reprise.duree - reprise.position)}", Textes.corps, couleur = p.doux)
-            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Bouton(if (reprise != null) "Reprendre à ${horloge(reprise.position)}" else "Regarder", { m.ouvrir(Ecran.Lecteur(e)) }, Modifier.viser(cible), principal = true)
-                if (reprise != null) Bouton("Depuis le début", { m.ouvrir(Ecran.Lecteur(e, depuisLeDebut = true)) })
-                Bouton(if (favori) "Retirer des favoris" else "Mettre en favori", { m.basculerFavori(e.titre.cle) })
+    val actions = @Composable { modifier: Modifier ->
+        Bouton(if (reprise != null) "Reprendre à ${horloge(reprise.position)}" else "Regarder", { m.ouvrir(Ecran.Lecteur(e)) }, modifier.viser(cible), principal = true)
+        if (reprise != null) Bouton("Depuis le début", { m.ouvrir(Ecran.Lecteur(e, depuisLeDebut = true)) }, modifier)
+        Bouton(if (favori) "Retirer des favoris" else "Mettre en favori", { m.basculerFavori(e.titre.cle) }, modifier)
+    }
+    val infos = @Composable {
+        Texte(e.titre.nom, f.titre, lignes = 3)
+        Texte(listOfNotNull(e.titre.annee?.toString(), e.titre.categorie).joinToString(", "), Textes.corps, couleur = p.doux, lignes = 2)
+        if (reprise != null) Texte("Encore ${duree(reprise.duree - reprise.position)}", Textes.corps, couleur = p.doux)
+    }
+    if (f.etroit) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Affiche(e.titre, 2f / 3f, Modifier.width(128.dp), reprise = reprise)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { infos() }
             }
+            actions(Modifier.fillMaxWidth())
+        }
+        return
+    }
+    Row(Modifier.fillMaxSize().padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Affiche(e.titre, 2f / 3f, Modifier.width(if (f.tactile) 160.dp else 240.dp), reprise = reprise)
+        Column(Modifier.weight(1f).align(Alignment.Top).padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            infos()
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions(Modifier) }
         }
     }
 }

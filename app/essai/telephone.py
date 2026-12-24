@@ -1,0 +1,128 @@
+"""Essaie l'APK signé sur un téléphone Android : touche les boutons, lit une chaîne et un film.
+
+Usage : python3 app/essai/telephone.py ShbTV.apk, avec un seul appareil branché à adb.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PAQUET = "fr.isahab.shbtv"
+
+
+def adb(*args):
+    return subprocess.run(["adb", *args], capture_output=True, text=True, timeout=120).stdout
+
+
+def ecran():
+    """L'arbre de ce qui est affiché. Un écran qui bouge trop ne se lit pas : on réessaie."""
+    for _ in range(10):
+        adb("shell", "rm", "-f", "/sdcard/ecran.xml")
+        adb("shell", "uiautomator", "dump", "/sdcard/ecran.xml")
+        try:
+            return ET.fromstring(adb("exec-out", "cat", "/sdcard/ecran.xml"))
+        except ET.ParseError:
+            time.sleep(1)
+    raise AssertionError("l'écran est illisible")
+
+
+def elements():
+    """Chaque texte à l'écran, avec sa place."""
+    vus = {}
+    for n in ecran().iter("node"):
+        place = [int(v) for v in re.findall(r"\d+", n.get("bounds"))]
+        for nom in (n.get("text"), n.get("content-desc")):
+            if nom:
+                vus.setdefault(nom, place)
+    return vus
+
+
+def couche():
+    return ecran().get("rotation") in ("1", "3")
+
+
+def attendre(motif, secondes=30):
+    fin = time.time() + secondes
+    while True:
+        vus = elements()
+        for nom, place in vus.items():
+            if re.search(motif, nom):
+                return nom, place
+        if time.time() > fin:
+            raise AssertionError(f"« {motif} » n'apparaît pas. À l'écran : {list(vus)}")
+
+
+def taper(x, y):
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1)
+
+
+def toucher(motif, secondes=30):
+    _, (x1, y1, x2, y2) = attendre(motif, secondes)
+    taper((x1 + x2) // 2, (y1 + y2) // 2)
+
+
+def reculer():
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(2)
+
+
+def essayer(apk):
+    print(adb("install", "-r", apk))
+    adb("shell", "am", "start", "-W", "-n", f"{PAQUET}/.MainActivity")
+    attendre("Ajoute ta playlist", 60)
+    largeur, hauteur = [int(v) for v in re.findall(r"\d+", adb("shell", "wm", "size"))[-2:]]
+    vus = elements()
+    for onglet in ("Accueil", "Direct", "Films", "Playlist", "Réglages"):
+        x1, y1, x2, y2 = vus[onglet]
+        assert 0 <= x1 < x2 <= largeur and y2 <= hauteur, f"l'onglet {onglet} sort de l'écran"
+
+    toucher("^Réglages$")
+    attendre("Rechercher une mise à jour")
+    toucher("^Playlist$")
+    toucher("Essayer avec la playlist de test")
+    attendre("titres chargés", 60)
+
+    toucher("^Direct$")
+    toucher("Test Tears of Steel")
+    attendre("À l'écran")
+    fin = time.time() + 60
+    while (vus := elements()) and "Connexion" in vus:
+        assert time.time() < fin, "la chaîne reste en connexion"
+    assert "Réessayer" not in vus, f"la chaîne ne se lit pas : {list(vus)}"
+    assert not couche(), "une chaîne doit s'ouvrir droite, au-dessus de sa liste"
+    for _ in range(3):
+        if "Plein écran" in elements():
+            break
+        taper(largeur // 2, hauteur // 8)
+    toucher("^Plein écran$", 10)
+    time.sleep(3)
+    assert couche(), "le plein écran ne tourne pas l'image"
+    reculer()
+    assert not couche(), "retour ne quitte pas le plein écran"
+    attendre("À l'écran")
+    reculer()
+
+    toucher("^Films$")
+    toucher("Big Buck Bunny")
+    toucher("^Regarder$")
+    # ShbTV retient la position à partir de 20 secondes : c'est la preuve que le film avance.
+    time.sleep(50)
+    assert couche(), "un film doit se regarder en largeur"
+    reculer()
+    reprise, _ = attendre("Reprendre à")
+    assert not couche(), "l'écran reste couché après le film"
+    plantages = adb("logcat", "-d", "-b", "crash")
+    assert PAQUET not in plantages, plantages[-1500:]
+    return reprise
+
+
+if __name__ == "__main__":
+    try:
+        reprise = essayer(sys.argv[1])
+        print(f"::notice::Téléphone Android {adb('shell', 'getprop', 'ro.build.version.release').strip()} : onglets, playlist de test, chaîne, plein écran et film vérifiés ({reprise})")
+    except Exception as e:
+        plantage = adb("logcat", "-d", "-b", "crash")[-1500:]
+        print("::error::" + f"{type(e).__name__} : {e}\n{plantage}".replace("%", "%25").replace("\n", "%0A"))
+        sys.exit(1)

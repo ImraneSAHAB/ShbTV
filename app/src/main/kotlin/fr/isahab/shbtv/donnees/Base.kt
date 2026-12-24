@@ -96,6 +96,12 @@ class Base(contexte: Context, nom: String? = "shbtv.db") : SQLiteOpenHelper(cont
             .use { c -> c.liste { entree() } }
     }
 
+    /** Place de ce titre dans sa catégorie, à partir de 0. */
+    fun rang(entree: Entree): Int {
+        val (ou, args) = filtre(entree.titre.genre, entree.titre.categorie)
+        return readableDatabase.rawQuery("SELECT COUNT(*) FROM titre WHERE $ou AND id<${entree.id}", args).use { it.moveToFirst(); it.getInt(0) }
+    }
+
     /** Chaîne suivante ([sens] = 1) ou précédente (-1), en boucle dans la même catégorie. */
     fun voisine(entree: Entree, sens: Int): Entree? {
         val (ou, args) = filtre(entree.titre.genre, entree.titre.categorie)

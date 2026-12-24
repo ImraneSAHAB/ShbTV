@@ -1,6 +1,7 @@
 package fr.isahab.shbtv
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -16,11 +17,11 @@ import fr.isahab.shbtv.donnees.MiseAJour
 import fr.isahab.shbtv.donnees.NouvelleVersion
 import fr.isahab.shbtv.donnees.Preferences
 import fr.isahab.shbtv.donnees.Theme
+import java.io.InputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.InputStream
 
 sealed interface Ecran {
     data object Accueil : Ecran
@@ -115,25 +116,30 @@ class Modele(app: Application) : AndroidViewModel(app) {
         preferences.adressePlaylist?.let(::importerAdresse)
     }
 
-    private fun importer(travail: (progres: (Int) -> Unit) -> Int) {
+    /** Fichier choisi sur l'appareil. */
+    fun importerDocument(uri: Uri) = importer("Ce fichier est illisible") { progres ->
+        getApplication<Application>().contentResolver.openInputStream(uri)?.use { importateur.depuisFlux(it, progres) } ?: 0
+    }
+
+    private fun importer(echec: String = SERVEUR_MUET, travail: (progres: (Int) -> Unit) -> Int) {
         if (import is EtatImport.EnCours) return
         import = EtatImport.EnCours(0)
-        viewModelScope.launch(Dispatchers.IO) { executer(travail) }
+        viewModelScope.launch(Dispatchers.IO) { executer(echec, travail) }
     }
 
     /** Appelé par la page du téléphone, sur son propre fil. */
     fun importerFichier(flux: InputStream): Int {
         if (import is EtatImport.EnCours) return 0
         import = EtatImport.EnCours(0)
-        return executer { importateur.depuisFlux(flux, it) }
+        return executer(SERVEUR_MUET) { importateur.depuisFlux(flux, it) }
     }
 
-    private fun executer(travail: (progres: (Int) -> Unit) -> Int): Int {
+    private fun executer(echec: String, travail: (progres: (Int) -> Unit) -> Int): Int {
         val n = try {
             travail { import = EtatImport.EnCours(it) }
         } catch (e: Exception) {
             // Le message d'origine peut contenir l'adresse complète : on ne l'affiche pas.
-            import = EtatImport.Rate(if (e.message?.startsWith("Le serveur répond") == true) e.message!! else "Le serveur est injoignable ou l'adresse est fausse")
+            import = EtatImport.Rate(if (e.message?.startsWith("Le serveur répond") == true) e.message!! else echec)
             return 0
         }
         import = if (n > 0) EtatImport.Fini(n) else EtatImport.Rate("Aucun titre trouvé dans cette playlist")
@@ -194,4 +200,8 @@ class Modele(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() = base.close()
+
+    private companion object {
+        const val SERVEUR_MUET = "Le serveur est injoignable ou l'adresse est fausse"
+    }
 }

@@ -1,6 +1,6 @@
 <p align="center"><img src="pc/icone.png" width="112" alt=""></p>
 <h1 align="center">ShbTV</h1>
-<p align="center">Ta playlist IPTV sur ta télé Android, ton PC Windows ou ton PC Linux.</p>
+<p align="center">Ta playlist IPTV sur ta télé et ton téléphone Android, ton PC Windows ou ton PC Linux.</p>
 
 <img src="docs/direct.webp" alt="La page Direct : les chaînes avec leur logo à gauche, la chaîne en cours à droite">
 
@@ -13,12 +13,12 @@ ShbTV ne fournit aucune chaîne ni aucun film : tu ajoutes ta propre playlist M3
 | Windows 10 et 11 | [ShbTV-PC.exe](https://github.com/ImraneSAHAB/ShbTV/releases/latest/download/ShbTV-PC.exe) | Double-clique dessus, il n'y a rien à installer |
 | Linux, toutes distributions | [ShbTV.AppImage](https://github.com/ImraneSAHAB/ShbTV/releases/latest/download/ShbTV.AppImage) | Autorise l'exécution dans les propriétés du fichier, puis double-clique dessus |
 | Ubuntu, Debian, Mint | [ShbTV.deb](https://github.com/ImraneSAHAB/ShbTV/releases/latest/download/ShbTV.deb) | `sudo apt install ./ShbTV.deb` |
-| Android TV, Google TV, Fire TV | [ShbTV.apk](https://github.com/ImraneSAHAB/ShbTV/releases/latest/download/ShbTV.apk) | Copie-le avec une clé USB ou une appli comme Downloader, et autorise les sources inconnues |
+| Téléphone et tablette Android, Android TV, Google TV, Fire TV | [ShbTV.apk](https://github.com/ImraneSAHAB/ShbTV/releases/latest/download/ShbTV.apk) | Sur un téléphone, ouvre le lien et autorise l'installation. Sur une télé, copie-le avec une clé USB ou une appli comme Downloader |
 
 - **Windows** peut afficher un avertissement, car l'exe n'est pas signé : « Informations complémentaires », puis « Exécuter quand même ».
 - **Windows** : le premier lancement de chaque version prend quelques secondes, les suivants sont directs. ShbTV se range dans `%LOCALAPPDATA%\ShbTV` ; pour le retirer du PC, efface ce dossier et l'exe.
 - **Linux et Windows** : il faut un PC 64 bits Intel ou AMD.
-- **Télé** : il faut Android 7 ou plus récent. Les Samsung, les LG et les Fire TV sous Vega OS ne lisent pas les APK.
+- **Télé et téléphone** : il faut Android 7 ou plus récent. Les télés Samsung et LG et les Fire TV sous Vega OS ne lisent pas les APK.
 
 Toutes les versions sont sur [la page Releases](https://github.com/ImraneSAHAB/ShbTV/releases).
 
@@ -42,7 +42,7 @@ https://raw.githubusercontent.com/ImraneSAHAB/ShbTV/features-ima/exemples/test.m
 
 ## Ce que tu peux faire
 
-| | PC | Télé |
+| | PC | Télé et téléphone |
 | --- | :-: | :-: |
 | Direct, par catégorie et avec le logo des chaînes | Oui | Oui |
 | Films avec affiches, fiche et reprise de lecture | Oui | Oui |
@@ -76,7 +76,7 @@ Appuie sur F : l'image prend tout l'écran. Une flèche à gauche ou à droite o
 
 <img src="docs/android.webp" alt="L'accueil de ShbTV sur une télé Android">
 
-L'appli Android est faite pour la télécommande et pour les petites télés à 1 Go de RAM : l'APK pèse moins de 3 Mo.
+Sur une télé, l'appli Android se pilote à la télécommande et tient dans 1 Go de RAM : l'APK pèse moins de 3 Mo. Sur un téléphone, les onglets passent en bas et tout se fait au doigt.
 
 ### Si une chaîne se coupe
 
@@ -87,7 +87,7 @@ Beaucoup d'abonnements n'acceptent qu'une connexion à la fois. ShbTV ne prend j
 | Dossier | Contenu |
 | --- | --- |
 | `pc` | Appli Windows et Linux, en HTML et JavaScript avec Electron |
-| `app` | Appli Android TV, en Kotlin avec Compose et Media3 |
+| `app` | Appli Android pour la télé et le téléphone, en Kotlin avec Compose et Media3 |
 | `core` | Lecture des playlists M3U et comparaison des versions, sans Android |
 | `exemples` | Playlist de test |
 
@@ -109,7 +109,7 @@ Pour Android, avec le JDK 21 et le SDK Android 37.1 :
 ./gradlew :core:test :app:testDebugUnitTest
 ```
 
-Les tests d'écran parcourent l'appli avec les touches de la télécommande et rangent leurs captures dans `app/build/captures`.
+Les tests d'écran parcourent l'appli avec les touches de la télécommande, puis au doigt sur un téléphone, et rangent leurs captures dans `app/build/captures`.
 
 ### Sortir une version
 

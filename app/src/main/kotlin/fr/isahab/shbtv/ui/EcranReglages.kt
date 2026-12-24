@@ -31,19 +31,22 @@ import fr.isahab.shbtv.donnees.Theme
 @Composable
 fun EcranReglages(m: Modele) {
     val p = LocalPalette.current
+    val f = LocalFormat.current
     val cible = remember { FocusRequester() }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 16.dp, bottom = MargeHaut), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Texte("Réglages", Textes.titre) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = f.interieur, end = f.interieur, top = 16.dp, bottom = f.bas), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { Texte("Réglages", f.titre) }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Texte("Thème", Textes.section)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (t in Theme.entries) CarteTheme(t, t == m.theme, { m.changerTheme(t) }, Modifier.weight(1f).let { if (t == m.theme) it.viser(cible) else it })
+                for (rangee in Theme.entries.chunked(if (f.etroit) 2 else 6)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (t in rangee) CarteTheme(t, t == m.theme, { m.changerTheme(t) }, Modifier.weight(1f).let { if (t == m.theme) it.viser(cible) else it })
+                    }
                 }
             }
         }
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.panneau).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(p.panneau).padding(if (f.etroit) 20.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Texte("Mises à jour", Textes.section)
                 val etat = m.miseAJour
                 val (texte, couleur) = when (etat) {
@@ -52,7 +55,7 @@ fun EcranReglages(m: Modele) {
                     EtatMaj.AJour -> "Tu as déjà la dernière version, la ${m.version}" to p.encre
                     is EtatMaj.Disponible -> "La version ${etat.version.numero.removePrefix("v")} est disponible" to p.encre
                     is EtatMaj.Telechargement -> "Téléchargement, ${(etat.part * 100).toInt()} %" to p.encre
-                    EtatMaj.Installation -> "Confirme l'installation sur la télé" to p.encre
+                    EtatMaj.Installation -> "Confirme l'installation${if (f.tactile) "" else " sur la télé"}" to p.encre
                     is EtatMaj.Rate -> etat.raison to p.direct
                 }
                 Texte(texte, Textes.corps, couleur = couleur, lignes = 2)
