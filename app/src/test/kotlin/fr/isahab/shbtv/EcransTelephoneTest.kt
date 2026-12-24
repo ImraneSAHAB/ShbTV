@@ -131,6 +131,23 @@ class EcransTelephoneTest : BancEcrans() {
 
     @Test
     @Config(qualifiers = "w780dp-h360dp-land-notnight-xxhdpi")
+    fun `retour quitte le plein ecran avant de quitter la chaine`() {
+        val m = lancer()
+        m.ouvrir(Ecran.Lecteur(m.base.page(Genre.DIRECT, null, 0, 1).single()))
+        regle.waitForIdle()
+        regle.runOnUiThread { regle.activity.onBackPressedDispatcher.onBackPressed() }
+        regle.waitForIdle()
+        assertTrue(m.pile.last() is Ecran.Lecteur)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT, regle.activity.requestedOrientation)
+        m.retour()
+        regle.waitForIdle()
+        m.ouvrir(Ecran.Lecteur(m.base.page(Genre.FILM, null, 0, 1).single()))
+        regle.waitForIdle()
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE, regle.activity.requestedOrientation)
+    }
+
+    @Test
+    @Config(qualifiers = "w780dp-h360dp-land-notnight-xxhdpi")
     fun `le doigt avance dans le film une seule fois, au lever`() {
         val sauts = mutableListOf<Long>()
         val lecture = Lecture("Le passager du 6h12", "Polar", direct = false, enPause = false, enErreur = false, position = 1_200_000, duree = 6_600_000)

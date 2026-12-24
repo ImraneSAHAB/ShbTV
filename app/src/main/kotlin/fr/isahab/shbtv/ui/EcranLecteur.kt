@@ -26,7 +26,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,7 +104,8 @@ fun EcranLecteur(m: Modele, ecran: Ecran.Lecteur) {
     val f = LocalFormat.current
     val telephone = f.tactile && LocalConfiguration.current.smallestScreenWidthDp < 600
     // Un film se regarde en largeur. Une chaîne reste au-dessus de sa liste jusqu'à ce qu'on l'agrandisse.
-    var sens by rememberSaveable { mutableStateOf(if (telephone && !direct) Sens.LARGE else Sens.LIBRE) }
+    // Pas de rememberSaveable : le film suivant reprendrait le sens de la chaîne quittée.
+    var sens by remember { mutableStateOf(if (telephone && !direct) Sens.LARGE else Sens.LIBRE) }
     val avecListe = f.tactile && f.etroit && direct
     if (f.tactile) CadreLecture(sens, pleinEcran = !avecListe)
     BackHandler(telephone && direct && !avecListe) { sens = Sens.DROIT }
