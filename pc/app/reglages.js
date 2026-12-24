@@ -45,7 +45,7 @@ const Reglages = (() => {
     dispo: () => [`Version ${maj.version} disponible, ${Math.round(maj.taille / 1e6)} Mo`, 'Mettre à jour', 'installer'],
     charge: () => [`Téléchargement de la version ${maj.version}, ${maj.avance} %`, ''],
     finie: () => ['Fichier vérifié, ShbTV se relance dans quelques secondes', ''],
-    paquet: () => ['Fichier vérifié, ouvre-le depuis le dossier qui vient de s\'afficher', ''],
+    paquet: () => ["Fichier vérifié, ouvre-le depuis le dossier qui vient de s'afficher", ''],
     rate: () => [maj.texte, 'Réessayer', maj.version ? 'installer' : 'chercher'],
   };
   function dessinerMaj() {

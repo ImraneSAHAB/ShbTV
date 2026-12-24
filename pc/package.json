@@ -1,7 +1,7 @@
 {
   "name": "shbtv",
   "productName": "ShbTV",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Lecteur IPTV pour Windows et Linux",
   "homepage": "https://github.com/ImraneSAHAB/ShbTV",

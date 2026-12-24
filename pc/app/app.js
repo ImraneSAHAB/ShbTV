@@ -69,71 +69,17 @@ const MIN = 6e4,
   T0 = Math.floor(Date.now() / (30 * MIN)) * 30 * MIN,
   C = ['#fff', '#b8e0fc', '#8fa8ff', '#cadbff', '#d9bfa5'];
 
-/* ---------- lecture d'une playlist M3U : tri entre direct, films et séries ---------- */
-const VID = /\.(mp4|mkv|avi|mov|webm|m4v|wmv|flv)$/i;
-function m3u(txt) {
-  const live = [],
-    films = [],
-    ser = new Map(),
-    vu = {};
-  let inf = null;
-  const uni = (id) => (vu[id] ? id + '|' + ++vu[id] : ((vu[id] = 1), id));
-  for (let l of txt.split(/\r?\n/)) {
-    l = l.trim();
-    if (!l) continue;
-    if (l.startsWith('#EXTINF')) {
-      const at = {};
-      const reste = l.replace(/([\w-]+)="([^"]*)"/g, (_, k, v) => ((at[k.toLowerCase()] = v), ''));
-      inf = {
-        nom: reste.slice(reste.indexOf(',') + 1).trim() || at['tvg-name'] || 'Sans nom',
-        cat: at['group-title'] || 'Autres',
-        logo: at['tvg-logo'],
-        tvg: at['tvg-id'],
-      };
-    } else if (l.startsWith('#EXTGRP:') && inf) inf.cat = l.slice(8).trim() || inf.cat;
-    else if (l[0] != '#') {
-      if (/^https?:\/\//i.test(l)) {
-        const x = inf || {
-          nom: decodeURIComponent(
-            l
-              .split('/')
-              .pop()
-              .replace(/%(?![\da-f]{2})/gi, ''),
-          ),
-          cat: 'Autres',
-        };
-        let ch = l;
-        try {
-          ch = new URL(l).pathname;
-        } catch {}
-        const m = /^(.*?)[\s._:-]*S(\d{1,2})[\s._-]*E(\d{1,4})(?!\d)[\s._:-]*(.*)$/i.exec(x.nom),
-          enSerie = /\/series\//i.test(ch);
-        if (enSerie || (m && (VID.test(ch) || /s[ée]rie/i.test(x.cat)))) {
-          const nom = (m?.[1] || (m ? x.cat : x.nom)).trim(),
-            id = 's:' + nom;
-          let s = ser.get(id);
-          if (!s) ser.set(id, (s = { id, nom, cat: x.cat, logo: x.logo, sais: [] }));
-          const ns = m ? +m[2] : 1;
-          let sa = s.sais.find((a) => a.n == ns);
-          if (!sa) s.sais.push((sa = { n: ns, eps: [] }));
-          const n = m ? +m[3] : sa.eps.length + 1;
-          sa.eps.push({ id: uni(id + ':' + ns + 'x' + n), n, t: m?.[4] || 'Épisode ' + n, url: l });
-        } else if (VID.test(ch) || /\/movie\//i.test(ch)) {
-          const a = /^(.*?)[\s._-]*[([]?((?:19|20)\d\d)[)\]]?\s*$/.exec(x.nom),
-            nom = a?.[1] ? a[1] : x.nom;
-          films.push({ id: uni('f:' + x.nom), nom, an: a?.[1] ? +a[2] : undefined, cat: x.cat, logo: x.logo, url: l });
-        } else live.push({ ...x, id: uni('u:' + (x.tvg || '') + '|' + x.nom), url: l });
-      }
-      inf = null;
-    }
-  }
-  const series = [...ser.values()];
-  for (const s of series) {
-    s.sais.sort((a, b) => a.n - b.n);
-    for (const a of s.sais) a.eps.sort((x, y) => x.n - y.n);
-  }
-  return { live, films, series };
-}
+/** @param fichier le texte de la playlist, dans un Blob */
+const lirePlaylist = (fichier) =>
+  new Promise((ok, ko) => {
+    const w = new Worker('m3u.js');
+    w.onmessage = ({ data }) => {
+      w.terminate();
+      ok(data);
+    };
+    w.onerror = ko;
+    w.postMessage(fichier);
+  });
 const dt = (s) => {
   const m = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?\s*([+-]\d{4})?/.exec(s || '');
   if (!m) return NaN;
@@ -229,13 +175,25 @@ const mn = (s) => {
     return a ? `${a}:${String(b).padStart(2, '0')}:${c}` : `${b}:${c}`;
   };
 const pl = (n, s) => `${n.toLocaleString('fr-FR')} ${s}${n > 1 && !s.endsWith('s') ? 's' : ''}`;
+/** Rend la mémoire d'un gros travail terminé : une playlist importée, une vidéo arrêtée, des aperçus pris. */
+let aNettoyer = 0;
+function menage() {
+  clearTimeout(aNettoyer);
+  aNettoyer = setTimeout(() => window.gc?.({ type: 'major', execution: 'async' }), 2000);
+}
+const SANS_PROG = Object.freeze([]);
 function pose(b) {
+  // Des milliers de titres partagent quelques catégories : une seule copie de chaque nom suffit.
+  const noms = new Map(),
+    partage = (s) => noms.get(s) ?? (noms.set(s, s), s),
+    ancien = Date.now() - 6 * 36e5;
+  for (const l of [b.live, b.films, b.series]) for (const x of l) x.cat = partage(x.cat);
   B = b;
-  L = b.live.map((c, i) => ({
+  L = b.live = b.live.map((c, i) => ({
     ...c,
     type: 'live',
     n: i + 1,
-    pr: c.pr || [],
+    pr: c.pr?.length ? c.pr.filter((p) => p.b > ancien) : SANS_PROG,
     c: C[i % 5],
     m:
       c.m ||
@@ -669,6 +627,7 @@ function route() {
     coupe();
     if (av == 'lecture') vod = null;
     Tele.mode(false);
+    menage();
   }
   vue = n;
   for (const k of Object.keys(REND)) $(ECR[k] || k).hidden = k != n;
@@ -711,6 +670,14 @@ const lib = (u, g) =>
     };
     document.head.append(s);
   }));
+/* Vidéo gardée en mémoire. Par défaut, une chaîne HD garde jusqu'à trois minutes déjà vues, soit plus de 150 Mo. */
+const TAMPON_TS = {
+    autoCleanupSourceBuffer: true,
+    autoCleanupMaxBackwardDuration: 30,
+    autoCleanupMinBackwardDuration: 10,
+    lazyLoadMaxDuration: 60,
+  },
+  TAMPON_HLS = { backBufferLength: 10, maxBufferSize: 30e6 };
 const LIBS = { hls: '../node_modules/hls.js/dist/hls.min.js', ts: '../node_modules/mpegts.js/dist/mpegts.js' };
 const sorteDeFlux = (u, film) => {
   const ch = new URL(u).pathname;
@@ -797,7 +764,7 @@ async function joue(encore = true) {
     } else if (sorte == 'ts') {
       const m = await lib(LIBS.ts, 'mpegts');
       if (moi != essai) return;
-      moteur = m.createPlayer({ type: 'mpegts', isLive: !film, url: u });
+      moteur = m.createPlayer({ type: 'mpegts', isLive: !film, url: u }, TAMPON_TS);
       moteur.on(m.Events.ERROR, ko);
       moteur.attachMediaElement(vid);
       moteur.load();
@@ -805,7 +772,7 @@ async function joue(encore = true) {
     } else {
       const H = await lib(LIBS.hls, 'Hls');
       if (moi != essai) return;
-      moteur = new H({ capLevelToPlayerSize: true, abrEwmaDefaultEstimate: 4e6, backBufferLength: 30 });
+      moteur = new H({ capLevelToPlayerSize: true, abrEwmaDefaultEstimate: 4e6, ...TAMPON_HLS });
       moteur.on(H.Events.ERROR, (_, e) => e.fatal && ko());
       moteur.on(H.Events.MANIFEST_PARSED, lance);
       moteur.loadSource(u);
@@ -1130,11 +1097,13 @@ function change(b) {
   $('q').value = '';
   route();
   resume();
+  menage();
 }
-async function avale(txt) {
-  if (/<tv[\s>]/i.test(txt.slice(0, 5000))) {
+const estGuide = async (f) => /<tv[\s>]/i.test(await f.slice(0, 5000).text());
+async function avale(f) {
+  if (await estGuide(f)) {
     try {
-      const [n, c] = xmltv(txt);
+      const [n, c] = xmltv(await f.text());
       refais();
       await sauveB();
       etat(n ? `${pl(n, 'programme')} sur ${pl(c, 'chaîne')}` : 'Aucun programme de ce guide ne correspond à tes chaînes', !n);
@@ -1143,15 +1112,15 @@ async function avale(txt) {
     }
     return;
   }
-  const b = m3u(txt);
+  const b = await lirePlaylist(f);
   if (!b.live.length && !b.films.length && !b.series.length) return etat('Rien trouvé dans ce fichier', 1);
   change(b);
   if (!(await sauveB())) etat(compte(b) + '. Impossible de la garder sur le disque, il faudra la recharger la prochaine fois');
 }
 async function fichiers(fs) {
-  const t = await Promise.all([...fs].map((f) => f.text()));
-  t.sort((a, b) => /<tv[\s>]/i.test(a.slice(0, 5000)) - /<tv[\s>]/i.test(b.slice(0, 5000)));
-  for (const x of t) await avale(x);
+  const guides = [];
+  for (const f of fs) (await estGuide(f)) ? guides.push(f) : await avale(f);
+  for (const f of guides) await avale(f);
 }
 $('fic').onchange = async (e) => {
   const f = [...e.target.files];
@@ -1170,12 +1139,13 @@ $('fu').onsubmit = async (e) => {
   try {
     const r = await fetch($('url').value.trim());
     if (!r.ok) throw 0;
-    await avale(await r.text());
+    await avale(await r.blob());
   } catch {
     etat('Adresse injoignable. Vérifie-la, ou télécharge le fichier M3U et dépose-le ici', 1);
   }
 };
-$('essai').onclick = async () => avale(await window.shbtv.playlistTest());
+const playlistTest = async () => new Blob([await window.shbtv.playlistTest()]);
+$('essai').onclick = async () => avale(await playlistTest());
 $('ouvre').onclick = () => {
   resume();
   $('dlg').showModal();
@@ -1399,7 +1369,7 @@ addEventListener('DOMContentLoaded', async () => {
     b = await idb((s) => s.get('base'));
   } catch {}
   await Apercus.charger();
-  const test = m3u(await window.shbtv.playlistTest()),
+  const test = await lirePlaylist(await playlistTest()),
     urls = (x) => [...x.live, ...x.films, ...x.series].map((y) => y.url);
   // La playlist de test vient avec l'appli : on prend toujours celle de cette version.
   if (b && urls(b).every((u) => urls(test).includes(u))) b = null;

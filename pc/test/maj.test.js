@@ -54,7 +54,13 @@ test('prend le fichier du système dans une version qui les contient tous', () =
 test('garde le fichier si son empreinte est bonne, le supprime sinon', async () => {
   const d = dossier();
   const fetch = async () => new Response('exe');
-  const v = { version: '0.3.0', fichier: 'ShbTV.AppImage', adresse: 'https://github.com/x', taille: 3, empreinte: createHash('sha256').update('exe').digest('hex') };
+  const v = {
+    version: '0.3.0',
+    fichier: 'ShbTV.AppImage',
+    adresse: 'https://github.com/x',
+    taille: 3,
+    empreinte: createHash('sha256').update('exe').digest('hex'),
+  };
   let fini = 0;
   const exe = await telecharger(fetch, v, d, (n) => (fini = n));
   assert.equal(readFileSync(exe, 'utf8'), 'exe');

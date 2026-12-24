@@ -30,6 +30,12 @@ function ouvrirLesFlux(ses) {
   ses.setPermissionRequestHandler((_page, droit, reponse) => reponse(droit === 'fullscreen'));
 }
 
+/**
+ * Chrome garde la mémoire libérée tant que le PC n'en manque pas. On limite la zone des objets temporaires,
+ * et la page peut demander un nettoyage après un gros travail, voir menage() dans app.js.
+ */
+app.commandLine.appendSwitch('js-flags', '--max-semi-space-size=2 --expose-gc');
+
 function creerFenetre() {
   const [fond, encre] = nativeTheme.shouldUseDarkColors ? ['#1d2145', '#f1f5ff'] : ['#b8e0fc', '#221c2b'];
   const f = new BrowserWindow({
@@ -47,6 +53,8 @@ function creerFenetre() {
       nodeIntegration: false,
       sandbox: true,
       autoplayPolicy: 'no-user-gesture-required',
+      // Le correcteur orthographique charge ses dictionnaires pour rien : on ne tape que des noms de chaînes.
+      spellcheck: false,
     },
   });
   f.once('ready-to-show', () => f.show());

@@ -186,8 +186,12 @@ async function main() {
   await page.click('#fu button');
   await page.waitForFunction(() => /^1 chaîne /.test(document.getElementById('etat').textContent), null, { timeout: 10_000 });
 
+  assert.equal(await page.evaluate(() => typeof gc), 'function', 'le nettoyage de la mémoire est absent');
+
   assert.deepEqual(erreurs, []);
-  console.log('::notice::Appli ouverte, films MP4 et MKV, flux HLS, aperçus, mode télé, thèmes et remplacement de l’ancienne version vérifiés');
+  console.log(
+    '::notice::Appli ouverte, films MP4 et MKV, flux HLS, aperçus, mode télé, thèmes et remplacement de l’ancienne version vérifiés',
+  );
   await fermer();
 }
 

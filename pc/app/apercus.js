@@ -192,6 +192,7 @@ const Apercus = (() => {
     if (blob) garder(cle, blob);
     else if (p.stoppee) attente.set(cle, x);
     else rates.set(cle, Date.now());
+    if (!attente.size) menage();
     avancer();
   }
   const reveiller = () => (reveil ||= setTimeout(avancer, 300));
