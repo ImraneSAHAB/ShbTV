@@ -4,9 +4,9 @@ on:
   push:
     branches: [main, features-ima]
     tags: ["v*"]
-    paths: ["pc/**", "exemples/**", ".github/workflows/pc.yml"]
+    paths: ["pc/**", "exemples/**", "app/signe/**", ".github/workflows/pc.yml"]
   pull_request:
-    paths: ["pc/**", "exemples/**", ".github/workflows/pc.yml"]
+    paths: ["pc/**", "exemples/**", "app/signe/**", ".github/workflows/pc.yml"]
 
 permissions:
   contents: read
